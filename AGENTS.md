@@ -1,0 +1,47 @@
+# Working on Vimes
+
+## Read first
+
+Read [README.md](README.md), [decisions](docs/adr/index.md), and the documentation
+relevant to the change. This is currently a design repository, not a runnable
+service. Do not invent working commands, endpoints, benchmarks, or support claims.
+
+## Invariants
+
+- All durable configuration is code: product policies, filters, dashboards,
+  alerts, identity mappings, retention, and infrastructure. Secrets are references.
+- Observe GitHub; do not mutate monitored resources or execute workflows.
+- Report unavailable, stale, and incomplete evidence explicitly. Unknown is
+  neither compliant nor a confirmed violation.
+- Prefer Go for product code and established declarative formats for integration.
+  Propose changes to the language/toolchain boundary before adding another stack.
+- Keep deployment portable; cloud, telemetry vendors, and AI must be optional.
+- Target Kubernetes with Helm and local k3d. Every supported standard service
+  must support Vimes-deployed and adopter-provided modes.
+- Include self-monitoring from the first working slice; do not make a separate
+  monitoring stack mandatory.
+- Preserve the existing license pending an explicit maintainer decision.
+
+## Implementation discipline
+
+Reuse upstream capabilities before writing them. Link primary sources for
+externally dependent behavior; record when they were checked. Distinguish a
+proposal, a synthetic experiment, and verified product behavior.
+Use the [MADR/adrs workflow](docs/adr/README.md) for architectural decisions.
+ADR-0011 is proposed: do not silently replace accepted CEL with OPA.
+
+Keep changes small. Add focused tests for changed behavior and document the
+exact command and result. There is no root build or test command yet; add one
+with the first implementation rather than pretending it exists.
+
+Keep POC scripts, downloads, credentials, API payloads, and machine-local outputs
+outside the worktree or in ignored local directories. Never send repository or
+customer data to an external model without explicit authorization.
+
+## AI interfaces
+
+Start with readable docs, versioned schemas, structured errors, and a documented
+API. Do not add a runtime agent, custom skill pack, or MCP server just for branding.
+Add a skill only for a repeated, verified workflow. A later MCP interface must
+reuse API authorization and must not expose raw secrets, arbitrary SQL, or shell
+execution. See [roadmap](docs/roadmap.md).

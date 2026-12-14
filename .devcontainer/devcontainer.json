@@ -1,0 +1,25 @@
+{
+  "name": "Ubuntu",
+  "image": "mcr.microsoft.com/devcontainers/base:resolute",
+  "features": {
+    "ghcr.io/devcontainers-extra/features/actionlint:1": {},
+    "ghcr.io/devcontainers-extra/features/kubie:1": {},
+    "ghcr.io/devcontainers-extra/features/terraform-docs:1": {},
+    "ghcr.io/devcontainers/features/azure-cli:1": {},
+    "ghcr.io/devcontainers/features/copilot-cli:1": {},
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/node:2": {},
+    "ghcr.io/devcontainers/features/python:1": {},
+    "ghcr.io/devcontainers/features/terraform:1": {},
+    "ghcr.io/rio/features/k3d:1": {},
+    "ghcr.io/rjfmachado/devcontainer-features/cloud-native:1": {},
+    "ghcr.io/devcontainers/features/go:1": {},
+    "ghcr.io/devcontainers-extra/features/gh-release:1": {
+      "repo": "joshrotenberg/adrs",
+      "binaryNames": "adrs",
+      "version": "v0.13.1",
+      "assetRegex": "adrs-.*-unknown-linux-gnu\\.tar\\.xz$"
+    }
+  }
+}

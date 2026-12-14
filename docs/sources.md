@@ -1,0 +1,144 @@
+# Research sources
+
+Checked 2026-12-14. These are primary upstream sources except where explicitly
+noted. Live docs and default branches can change; pin versions/commits and recheck
+permissions, support, licenses, and advisories at implementation time.
+
+## GitHub
+
+- [App installation repository API](https://docs.github.com/en/rest/apps/installations):
+  accessible repository inventory and installation scope.
+- [Teams API](https://docs.github.com/en/rest/teams/teams):
+  visible organization teams, not a global team inventory.
+- [REST rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api):
+  installation budgets and secondary constraints.
+- [REST best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api):
+  webhook preference, serialized requests, conditional requests, retry headers.
+- [Webhook best practices](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks):
+  HMAC secret, HTTPS, delivery identity, 10-second response limit.
+- [Failed webhook deliveries](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries):
+  no automatic redelivery.
+- [App manifest registration](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest):
+  registration flow, generated secrets, required user approval.
+- [Repository rules API](https://docs.github.com/en/rest/repos/rules):
+  inherited rulesets, enforcement, effective branch rules.
+- [Organization rules API](https://docs.github.com/en/rest/orgs/rules):
+  organization rulesets and conditions.
+- [Organization ruleset management](https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-organization-settings/managing-rulesets-for-repositories-in-your-organization):
+  evaluate/active modes and bypass.
+- [Legacy branch protection API](https://docs.github.com/en/rest/branches/branch-protection):
+  separate protection surface, plan availability.
+- [Self-hosted runners API](https://docs.github.com/en/rest/actions/self-hosted-runners):
+  scope, status/busy, labels, metadata.
+- [Runner groups API](https://docs.github.com/en/rest/actions/self-hosted-runner-groups):
+  group access and permissions.
+- [Workflow jobs API](https://docs.github.com/en/rest/actions/workflow-jobs):
+  job metadata and short-lived log-download redirects.
+- [Actions permissions API](https://docs.github.com/en/rest/actions/permissions):
+  organization/repository Actions policy settings.
+- [Runner monitoring](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/monitor-and-troubleshoot):
+  GitHub runner status versus local diagnostics.
+- [Self-hosted runner reference](https://docs.github.com/en/actions/reference/runners/self-hosted-runners):
+  routing/queue behavior, ephemeral runners, and ARC.
+
+## Observability
+
+- [OTel Go instrumentation](https://opentelemetry.io/docs/languages/go/instrumentation/):
+  SDK instrumentation and export; verify each signal/exporter's stability.
+- [Collector internal telemetry](https://opentelemetry.io/docs/collector/internal-telemetry/):
+  monitor the telemetry pipeline itself rather than treating successful startup
+  as proof of delivery.
+- [OTel CI/CD semantic conventions](https://opentelemetry.io/docs/specs/semconv/cicd/):
+  release-candidate status at research time; not assumed stable.
+- [OTel GitHub receiver README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/githubreceiver/README.md)
+  and [metadata](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/githubreceiver/metadata.yaml):
+  alpha metrics/traces, scraping and webhook tracing scope.
+- [Prometheus naming and labels](https://prometheus.io/docs/practices/naming/):
+  units and cardinality discipline; transport naming can differ from OTel.
+- [Grafana PostgreSQL datasource](https://grafana.com/docs/grafana/latest/datasources/postgres/configure/):
+  bundled datasource and restricted DB role requirement.
+- [Grafana provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/):
+  datasource/dashboard definitions as files.
+- [Loki cardinality](https://grafana.com/docs/loki/latest/get-started/labels/cardinality/):
+  bounded index labels and structured metadata.
+- [Actions exporter](https://github.com/Labbs/github-actions-exporter):
+  existing narrow Actions/Prometheus alternative.
+
+## Policy
+
+- [OpenSSF Scorecard](https://scorecard.dev/):
+  established OSS security-practice assessment, not regulatory certification.
+- [OpenSSF Best Practices criteria](https://www.bestpractices.dev/en/criteria):
+  project/contribution/security/release expectations.
+- [CEL](https://cel.dev/) and [Kubernetes CEL usage](https://kubernetes.io/docs/reference/using-api/cel/):
+  embedded expressions in declarative configuration.
+- [CEL Go migration guidance](https://github.com/google/cel-go):
+  compatibility repository points new projects to
+  [canonical CEL Go](https://github.com/cel-expr/cel-go) / `cel.dev/cel-go`.
+- [OPA/Rego](https://www.openpolicyagent.org/docs/policy-language):
+  credible richer policy-engine alternative.
+- [OPA integrations](https://www.openpolicyagent.org/docs/integration)
+  and [policy testing](https://www.openpolicyagent.org/docs/policy-testing):
+  public Go APIs and policy-native testing.
+- [Kyverno ValidatingPolicy](https://kyverno.io/docs/policy-types/validating-policy/):
+  CEL-based Kubernetes and arbitrary JSON evaluation, CLI/SDK/service paths.
+- [OPA CNCF](https://www.cncf.io/projects/open-policy-agent-opa/) and
+  [Kyverno CNCF](https://www.cncf.io/projects/kyverno/):
+  both graduated; dates and scope matter for community comparisons.
+- [Safe Settings](https://github.com/github-community-projects/safe-settings):
+  existing configuration/enforcement project, outside Vimes' mutation scope.
+
+## Engineering analytics
+
+- [DORA definitions](https://dora.dev/guides/dora-metrics/):
+  five metrics, service/application context, aggregation and gaming pitfalls.
+- [Apache DevLake introduction](https://devlake.apache.org/docs/Overview/Introduction/)
+  and [GitHub plugin](https://devlake.apache.org/docs/Plugins/github/):
+  data platform, Grafana, integrations, documented GitHub metrics and configuration.
+  These pages were marked "Next"; validate a pinned released version separately.
+
+## Deployment and storage
+
+- [Helm](https://helm.sh/docs/):
+  chart deployment and declarative release configuration.
+- [k3d](https://k3d.io/stable/):
+  local k3s clusters in Docker; not a production HA guarantee.
+- [Actions Runner Controller](https://docs.github.com/en/actions/concepts/runners/actions-runner-controller):
+  Kubernetes-based runner orchestration, not a Vimes dependency.
+- [PostgreSQL license](https://www.postgresql.org/about/licence/):
+  open-source database license.
+- [Azure Container Apps scaling](https://learn.microsoft.com/en-us/azure/container-apps/scale-app):
+  replicas, scale-to-zero, triggers, and billing boundaries.
+- [Azure PostgreSQL pricing](https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/):
+  SKU/region-dependent pricing; not a fixed deployment quote.
+- [OpenTofu FAQ](https://opentofu.org/faq/):
+  project position and Terraform compatibility/licensing context. This is
+  OpenTofu's own account, not a neutral guarantee of future compatibility.
+
+## Architecture records and development tooling
+
+- [MADR](https://adr.github.io/madr/) and
+  [MADR 4.0.0](https://github.com/adr/madr/releases/tag/4.0.0):
+  established Markdown decision framework; concise sections selected as needed.
+- [adrs 0.13.1](https://github.com/joshrotenberg/adrs/releases/tag/v0.13.1)
+  and [tagged configuration reference](https://github.com/joshrotenberg/adrs/blob/v0.13.1/book/src/configuration.md):
+  directory management, MADR templates, status/supersession, TOC, and doctor.
+- [GitHub-release devcontainer feature](https://github.com/devcontainers-extra/features/tree/main/src/gh-release):
+  installs the pinned prebuilt CLI, with no product Rust dependency.
+
+## Licensing
+
+- [Open Source Definition](https://opensource.org/osd):
+  redistribution and no discrimination by field of endeavor.
+- [GNU's AGPL explanation](https://www.gnu.org/licenses/why-affero-gpl.en.html):
+  modified network-served program source obligations.
+- [Grafana licensing](https://grafana.com/licensing/):
+  upstream Grafana/Loki/Tempo licensing.
+- [Repository license](../LICENSE): current terms; not modified by the proposal.
+
+## Unknowns, not established facts
+
+No live organization access, target scale, monthly budget, region/currency,
+enterprise plan, incident source, or customer authorization model was supplied.
+Do not replace these with market averages or claim production support based on
+the synthetic POC. Each has an explicit gate in the [roadmap](roadmap.md).
