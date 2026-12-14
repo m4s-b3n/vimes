@@ -1,0 +1,107 @@
+# Roadmap and release gates
+
+Milestones are ordered learning goals, not dates or customer commitments.
+Use GitHub Issues/milestones for execution; do not duplicate ticket state here.
+
+## Milestone 0: review the foundation
+
+- Core [ADRs](adr/index.md) are accepted, including Kubernetes-first deployment,
+  self-monitoring, and bundled/external standard-service modes.
+- [ADR-0011](adr/0011-select-a-policy-engine-for-github-evidence.md) selects
+  embedded OPA/Rego. Verify the Go embedding, output/error handling, safety bounds, and
+  dependency footprint before implementing policies.
+- Confirm what would justify Vimes versus existing exporter/DevLake deployments.
+- Preserve AGPL; resolve contribution/licensing direction before dual-license work.
+- Convert accepted work into small GitHub issues with measurable outcomes.
+
+Exit: resolved engine decision and a bounded live pilot scope.
+
+## Milestone 1: first live vertical slice
+
+Prerequisites: maintainer-approved organization name and repository selection,
+an authorized GitHub App installation, secure credentials, and a private report
+channel. Never ask for secrets in chat or commit them.
+
+- Rebuild the devcontainer for configured Go/ADR tooling; pin the supported Go
+  toolchain with the first module and align CI.
+- Implement strict configuration schema, offline validation, and safe secret
+  references. Add real build/test commands and CI at this point.
+- App-based accessible inventory with pagination, per-module capabilities,
+  conditional requests, quota tracking, and resumable collection.
+- Default-branch effective-protection check using inherited active rules,
+  legacy protection, and explicit unavailable evidence.
+- One Actions/runner overview: status/busy, groups/access where available,
+  queue/run metadata; links to logs.
+- PostgreSQL migrations, history, restricted reporting views, and provisioned
+  Grafana dashboards. No Prometheus/Collector dependency for this slice.
+- Publish a runnable local k3d + Helm quick start with pinned images and no
+  default production credentials; recreate config without dashboard clicks.
+- Validate bundled/external PostgreSQL and Grafana, mixed modes, and no
+  duplicate services or external resource ownership.
+- Include self-monitoring metrics, structured logs, dashboards, and alert
+  definitions; test stale collection, DB failure, and unavailable export paths.
+
+Exit evidence:
+
+- Counts agree with the installed selection; denied/partial access is visible.
+- Evaluate-only protection cannot pass active-enforcement checks.
+- Restart preserves state; duplicate/late events and attempts are covered by tests.
+- No monitored settings changed; no secret is present in output/history.
+- Measure API calls, collection lag, CPU/RSS, DB growth, and onboarding steps.
+  Set supported scale/freshness/budget from these results, not guesswork.
+
+Outbound polling is acceptable first. Near-real-time claims wait for webhook
+validation. No credentials were available during the planning POC.
+
+## Milestone 2: reusable policy and reliable operations
+
+Depends on milestone 1 evidence.
+
+- Typed fact contract, versioned baseline, selectors, bounded custom policies
+  in the approved engine,
+  explain/preview/export, and auditable expiring exceptions.
+- Explore/export workflow for non-code-first adopters. Evaluate a minimal UI or
+  existing tooling before adding a frontend stack; discuss any language expansion.
+- Optional signed webhook ingress, durable acknowledgments, reconciliation, and
+  replay/failure repair with separately scoped App-management access.
+- Retention/purge, backup/restore drill, schema upgrade/recovery contract,
+  private authenticated endpoints, OIDC integration profile, and threat model.
+- Harden Helm upgrades, security contexts/resource limits, external-secret
+  integration, and examples for existing Argo CD or Flux.
+- SDK telemetry and scrape/OTLP paths validated against one open backend, in
+  bundled and external modes; exercise self-monitoring alert delivery.
+- Focused CI checks, dependency updates, vulnerability/secret scanning, SBOM,
+  signed image/provenance, release notes, and tested support matrix.
+
+Exit: documented and tested failure/recovery behavior, private reporting channel,
+defined support boundaries, and measured initial operating envelope. "Enterprise
+ready" is not an acceptable replacement for this evidence.
+
+## Milestone 3: optional logs and delivery analytics
+
+- Select one log pipeline/backend from pilot demand. Validate access control,
+  retention, signed redirect handling, redaction limitations, and byte/cost caps.
+- Investigate ephemeral/ARC runner observability and host-log integrations.
+- Compare pinned DevLake against current five-metric DORA definitions and
+  declarative setup; prefer integration over duplicated computation.
+- Add service/production/incident mappings as code and explicit data coverage.
+- Evaluate Azure deployment/IaC in an approved region with a priced workload.
+  Do not default to AKS or managed log ingestion without a cost comparison.
+
+Exit: optional modules do not increase the base deployment's privileges or cost
+when disabled; metric definitions and evidence are inspectable.
+
+## Milestone 4: enterprise and SaaS, only with demand
+
+- GHES/version compatibility and enterprise-account capability matrix.
+- Per-user repository authorization where needed; tenant isolation and
+  cross-tenant tests before shared hosting.
+- HA, worker fairness/quotas, disaster recovery, audit, customer data lifecycle,
+  residency, and abuse protection with explicit service objectives.
+- Reviewed enterprise licensing/contribution rights, support model, and billing.
+- Runtime AI only as opt-in, provider-neutral features with data-boundary approval.
+- MCP only for a concrete consumer need, reusing the authorized read API.
+  Add reusable agent skills only after workflows are stable and verified.
+
+Do not paywall baseline security, safe configuration, or data export merely to
+manufacture an enterprise tier.
