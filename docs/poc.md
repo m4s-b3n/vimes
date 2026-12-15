@@ -76,27 +76,6 @@ without an external queue or dashboard plugin.
 concurrent worker leases, actual job event ordering, retention, tenant isolation,
 or Grafana provisioning. No Grafana instance was run.
 
-## Experiment 5: normalized inventory history and dashboard queries
-
-Method: run the optional storage integration test against a disposable local
-PostgreSQL 17.12 container. The test applies both embedded migrations, persists
-synthetic complete and incomplete inventory, executes all SQL queries from the
-Grafana dashboard against the reporting views, and verifies that an expired
-observation and its repository rows are removed transactionally.
-
-Command:
-
-```sh
-VIMES_TEST_DATABASE_URL_FILE=/path/to/private-test-database-url \
-  go test ./internal/storage -run '^TestPostgresInventoryPersistenceAndRetention$' -v
-```
-
-Result: passed. The two migrations applied; all dashboard SQL executed; the
-partial observation remained marked incomplete; and retention removed only the
-expired observation. The disposable container and test URL file were removed.
-The dashboard JSON is syntax-checked, but it has not been loaded into a Grafana
-instance, and provisioning/authentication behavior remains unverified.
-
 ## Experiment 3: cost/cardinality arithmetic
 
 Evaluated the model `repositories * 4 requests * 4 sweeps/hour` and
@@ -127,6 +106,27 @@ return explicit outcomes, and surface the tested failures.
 **Does not prove:** a complete audit of OPA capabilities, adversarial-policy
 containment, resource footprint, production limits, or suitability at any
 repository scale. No live GitHub data was used.
+
+## Experiment 5: normalized inventory history and dashboard queries
+
+Method: run the optional storage integration test against a disposable local
+PostgreSQL 17.12 container. The test applies both embedded migrations, persists
+synthetic complete and incomplete inventory, executes all SQL queries from the
+Grafana dashboard against the reporting views, and verifies that an expired
+observation and its repository rows are removed transactionally.
+
+Command:
+
+```sh
+VIMES_TEST_DATABASE_URL_FILE=/path/to/private-test-database-url \
+  go test ./internal/storage -run '^TestPostgresInventoryPersistenceAndRetention$' -v
+```
+
+Result: passed. The two migrations applied; all dashboard SQL executed; the
+partial observation remained marked incomplete; and retention removed only the
+expired observation. The disposable container and test URL file were removed.
+The dashboard JSON is syntax-checked, but it has not been loaded into a Grafana
+instance, and provisioning/authentication behavior remains unverified.
 
 ## Live GitHub App prototype
 
