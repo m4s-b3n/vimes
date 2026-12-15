@@ -37,14 +37,15 @@ channel. Never ask for secrets in chat or commit them.
 - Prototype implemented: explicit PostgreSQL migrations and optional inventory
   persistence for normalized repository facts, with incomplete-sweep markers
   and a configurable 30-day default retention. Raw snapshots are not stored.
-  Production roles, scheduled purge, dashboards, and database recovery remain
-  open.
+  A first Grafana dashboard/provisioning source is drafted but not runtime
+  validated. Production roles, scheduled purge, dashboard packaging, and
+  database recovery remain open.
 - Default-branch effective-protection check using inherited active rules,
   legacy protection, and explicit unavailable evidence.
 - One Actions/runner overview: status/busy, groups/access where available,
   queue/run metadata; links to logs.
-- Extend durable history to typed settings/runner evidence, then provide
-  restricted reporting roles and provisioned Grafana dashboards. No
+- Extend durable history to typed settings/runner evidence, then validate
+  restricted reporting roles and package the Grafana dashboards. No
   Prometheus/Collector dependency for this slice.
 - Publish a runnable local k3d + Helm quick start with pinned images and no
   default production credentials; recreate config without dashboard clicks.

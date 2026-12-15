@@ -40,8 +40,11 @@ and inventory writes. Production must separate migration, runtime, and
 read-only reporting roles.
 
 The migration creates `vimes_inventory_history` and
-`vimes_repository_history` reporting views. Dashboard provisioning and
-least-privilege view grants are not implemented yet.
+`vimes_repository_history` reporting views. A first dashboard and datasource
+provisioning source are in [`deploy/grafana`](../deploy/grafana), but no chart or
+Grafana runtime has validated them. Before connecting Grafana, provision a
+dedicated login role and grant it only `USAGE` on the reporting schema and
+`SELECT` on these two views. The prototype does not create that role or grants.
 
 ## Retention and limits
 

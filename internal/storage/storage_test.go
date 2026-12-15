@@ -89,6 +89,7 @@ func TestPostgresInventoryPersistenceAndRetention(t *testing.T) {
 	if err := db.SaveInventory(context.Background(), organization, firstObservedAt, firstInventory, 24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
+	executeInventoryDashboardQueries(t, db, organization)
 	if _, err := db.db.Exec(`
 		UPDATE inventory_observations
 		SET recorded_at = now() - interval '2 hours'
@@ -118,13 +119,17 @@ func TestPostgresInventoryPersistenceAndRetention(t *testing.T) {
 	if observations != 1 || repositories != 1 {
 		t.Fatalf("retention result = %d observations, %d repos; want 1 and 1", observations, repositories)
 	}
+	var observationID int64
 	var complete bool
 	if err := db.db.QueryRow(`
-		SELECT collection_complete
+		SELECT observation_id, collection_complete
 		FROM vimes_repository_history
 		WHERE organization = $1
-	`, organization).Scan(&complete); err != nil {
+	`, organization).Scan(&observationID, &complete); err != nil {
 		t.Fatal(err)
+	}
+	if observationID <= 0 {
+		t.Fatalf("reporting view observation ID = %d, want positive ID", observationID)
 	}
 	if complete {
 		t.Fatal("partial inventory was persisted as complete")

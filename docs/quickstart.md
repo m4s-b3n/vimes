@@ -5,9 +5,9 @@
 This repository contains an accepted architectural baseline, an
 [OPA evaluator](poc.md#experiment-4-embedded-go-opa-integration), and an early
 read-only GitHub inventory/snapshot CLI. Inventory history can be written to
-PostgreSQL using an explicit migration command. This is not a runnable monitoring
-service: there is no scheduler, dashboard, product image, chart, or cloud module
-to install.
+PostgreSQL using an explicit migration command. This is not a runnable monitoring service: there is no scheduler, packaged
+dashboard deployment, product image, chart, or cloud module to install. A
+first inventory dashboard and provisioning files exist as unvalidated source.
 The development ADR CLI is separate; see its [setup](adr/README.md#setup).
 
 1. Read [scope](product.md) and [technology choices](evaluation.md).

@@ -4,9 +4,10 @@ An open-source monitoring and observability solution for GitHub.
 
 **Status: accepted design plus early Go prototypes for embedded policy evaluation
 and read-only GitHub evidence collection. The inventory CLI can persist
-normalized repository history to PostgreSQL; there is no persistent monitoring
-service, dashboard, or production deployment yet. Product implementation and
-production validation remain open.
+normalized repository history to PostgreSQL, and a first Grafana inventory
+dashboard is provisioned as source. There is no persistent monitoring service,
+packaged dashboard deployment, or production deployment yet. Product
+implementation and production validation remain open.
 
 ## What we are building
 
@@ -29,6 +30,7 @@ exploration must not become an undocumented production dependency.
 | Review the stack and alternatives            | [Evaluation](docs/evaluation.md)                                         |
 | Understand the components and data flow      | [Architecture](docs/architecture.md)                                     |
 | Review the prototype database boundary       | [Storage](docs/storage.md)                                                |
+| Review the first Grafana dashboard source    | [Grafana provisioning](deploy/grafana)                                     |
 | Review why choices were made                 | [Decision index](docs/adr/index.md) / [ADR workflow](docs/adr/README.md) |
 | Compare CEL, OPA, and Kyverno                | [Policy engines](docs/policy-engines.md)                                 |
 | Plan Kubernetes and existing infrastructure  | [Deployment](docs/deployment.md)                                         |

@@ -68,9 +68,10 @@ permissions, support, licenses, and advisories at implementation time.
 - [Prometheus naming and labels](https://prometheus.io/docs/practices/naming/):
   units and cardinality discipline; transport naming can differ from OTel.
 - [Grafana PostgreSQL datasource](https://grafana.com/docs/grafana/latest/datasources/postgres/configure/):
-  bundled datasource and restricted DB role requirement.
+  bundled datasource, TLS modes, and restricted DB role requirement.
 - [Grafana provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/):
-  datasource/dashboard definitions as files.
+  datasource/dashboard definitions as files and environment-variable
+  interpolation.
 - [Loki cardinality](https://grafana.com/docs/loki/latest/get-started/labels/cardinality/):
   bounded index labels and structured metadata.
 - [Actions exporter](https://github.com/Labbs/github-actions-exporter):

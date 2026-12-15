@@ -57,6 +57,8 @@ and deletion behavior.
 
 ### Confirmation
 
-Validate the schema and retention behavior against disposable PostgreSQL. Before
-production, define operator-configurable retention, scheduled purge, backup
-expiry, access roles, and removal/uninstall behavior.
+The migrations, inventory persistence, partial-scan marker, retention behavior,
+and reporting-view queries passed a disposable PostgreSQL 17.12 integration
+test; see [POC experiment 5](../poc.md#experiment-5-normalized-inventory-history-and-dashboard-queries).
+Before production, define operator-configurable retention, scheduled purge,
+backup expiry, access roles, and removal/uninstall behavior.
