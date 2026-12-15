@@ -1,6 +1,6 @@
 # Prototype storage boundary
 
-Status: an early inventory-history prototype, not a production storage contract.
+Status: pilot storage and reporting, not a production storage contract.
 See [ADR-0012](adr/0012-persist-normalized-inventory-with-finite-retention.md).
 
 ## What is stored
@@ -14,9 +14,8 @@ the normalized repository facts returned by that inventory call:
 
 Incomplete inventories are retained with `collection_complete = false`.
 They must not be used to infer repository deletion. The API snapshot command
-does not write to PostgreSQL. Runner, ruleset, branch protection, Actions,
-workflow/job, and log evidence is not persisted. No credentials or raw GitHub
-responses are stored.
+does not write to PostgreSQL. Inventory-only mode does not store runner,
+ruleset, branch protection, Actions, or job evidence.
 
 Organization and repository names are still private GitHub data. Protect the
 database, backups, and generated reports accordingly. These tables do not
@@ -32,9 +31,9 @@ to be passed on the command line. External connections must use
 development.
 
 Apply the embedded, versioned Goose migrations once with `vimes migrate` before
-persisting inventory. Migration execution is an explicit operator action, not
-part of collection or process startup. Use a single migration operator; safe
-concurrent/multi-replica migration coordination has not been implemented.
+persisting inventory. The chart invokes this command in an init container.
+CLI deployments run it separately from `collect` or `serve`. Use a single
+migration operator; safe concurrent migration coordination is not implemented.
 The prototype currently uses the supplied database role for both migrations
 and inventory writes. Production must separate migration, runtime, and
 read-only reporting roles.
@@ -46,21 +45,24 @@ reporting role for its disposable database. When connecting your own Grafana,
 use a dedicated login role with `USAGE` on the reporting schema and `SELECT`
 on these two views, not base tables. The migrations do not create the role.
 
-`vimes collect` also stores normalized branch findings, runner inventory,
-runner-group counts, sampled job timing/outcomes, and coverage by scan. It
-does not store raw GitHub responses or job logs. Grafana reads these through
+`vimes collect` and `vimes serve` also store normalized branch findings, runner
+inventory, runner-group counts, sampled job timing/outcomes, and coverage by scan.
+They do not store job logs or credentials. When conditional requests are enabled,
+the restricted `github_response_cache` table contains cached GitHub response
+bodies and validators. It is not readable by the reporting role and may be
+excluded from [backups](operations.md#postgresql-recovery). Grafana reads through
 `vimes_compliance`, `vimes_runners`, `vimes_runner_groups`, `vimes_actions_jobs`,
 `vimes_endpoint_coverage`, and `vimes_collection_health`; grant those views
 explicitly when using an adopter-provided reporting role.
 
 ## Retention and limits
 
-Inventory writes default to **720 hours (30 days)**. Override for a write with
-`--retention`, using a positive Go duration such as `168h` or `2160h`. Cleanup
-and the new observation are committed in the same transaction. Cleanup is
-triggered only by a successful inventory write; if collection stops, older
-records can outlive the configured period. A scheduled purge, deletion on App
-uninstall, backup expiry, and configurable product policy remain future work.
+Retention defaults to **720 hours (30 days)**. Override it using
+`storage.retention` for scheduled collection or `--retention` for the
+standalone inventory command. Old observations are deleted during subsequent
+writes, and response-cache expiry is applied during cache saves. If collection
+stops, old records can outlive the configured period. A scheduled purge and
+deletion on App uninstall are not implemented.
 
 The integration test uses a database URL from
 `VIMES_TEST_DATABASE_URL_FILE`, applies migrations, and writes/removes uniquely

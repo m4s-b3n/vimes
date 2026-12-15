@@ -135,7 +135,46 @@ failure behavior, and an external availability/dead-man check.
 | Bad configuration         | Reject atomically; retain last valid version with explicit error/drift indication          |
 | Upgrade failure           | Versioned migrations, tested backup/restore, documented compatibility/rollback boundary    |
 
-Back up database state/history and non-secret declarative config; protect keys
-separately. Test restore before a release. Retention/purge must cover DB history,
-queues, exports, archives, and backups with documented backup-expiry limitations.
-Choose RPO/RTO and freshness targets with the pilot; none is promised today.
+### PostgreSQL recovery
+
+Back up before upgrading. Keep declarative config, the previous image/chart
+references, and recoverable secret references separately from the database
+archive. Repeat the restore drill on a disposable database before upgrading
+the live instance.
+
+Using PostgreSQL client connection services with verified TLS and credentials
+provided separately, take a logical backup and restore it into an **empty**
+database. Run from a private directory on encrypted storage:
+
+```sh
+umask 077
+pg_dump --dbname=service=vimes-primary --format=custom \
+  --exclude-table-data=public.github_response_cache --file=vimes.dump
+pg_restore --dbname=service=vimes-recovery --exit-on-error --single-transaction \
+  --no-owner --no-acl vimes.dump
+vimes migrate --config recovery.yaml
+```
+
+The conditional response cache can be rebuilt; the first scan may make more
+billable API requests. Use the same image as the backup before testing a
+newer migration. Reapply [reporting-role.sql](../deploy/postgres/reporting-role.sql),
+verify the latest scan and findings, and confirm Grafana can read the reporting
+views but not base tables. Point Vimes and Grafana at the recovered database
+only after these checks pass. Pause collection before taking a cutover backup
+to avoid losing observations written after the snapshot.
+
+If a migration fails, preserve logs and the original database. Do not rely on
+Helm rollback to reverse schema changes. Recover into a fresh database and
+switch to it with a compatible image; keep the original until recovery is
+verified. No cross-version downgrade is supported by this runbook.
+
+**Drill (2026-12-15):** restored a synthetic collection on PostgreSQL 17 in an
+isolated container. The collection remained `partial` in the reporting view,
+and Goose recognized schema version 6 with nothing to rerun. This was not a
+production failover, reporting-role, or recovery-time test.
+
+Collection retention does not affect backups or exports. Give those copies
+their own access controls and expiration. Choose recovery and freshness
+targets with the adopter; none is promised today. See the PostgreSQL
+[backup](https://www.postgresql.org/docs/17/app-pgdump.html) and
+[restore](https://www.postgresql.org/docs/17/app-pgrestore.html) references.

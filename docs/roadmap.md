@@ -92,21 +92,24 @@ Depends on milestone 1 evidence.
   existing tooling before adding a frontend stack; discuss any language expansion.
 - Optional signed webhook ingress, durable acknowledgments, reconciliation, and
   replay/failure repair with separately scoped App-management access.
-- Retention/purge, backup/restore drill, schema upgrade/recovery contract,
-  private authenticated endpoints, OIDC integration profile, and threat model.
+- [x] PostgreSQL logical backup and restore drill with synthetic data,
+      including migration verification ([recovery runbook](operations.md#postgresql-recovery)).
+- Scheduled retention/purge, private authenticated endpoints, OIDC integration
+  profile, and threat model.
 - Harden Helm upgrades, security contexts/resource limits, external-secret
   integration, and examples for existing Argo CD or Flux.
-- Long-running collector (Deployment with an internal schedule) that keeps its
-  installation token in memory, so conditional requests can save rate limit.
-  Never persist tokens. Implemented with health probes and chart mode; validate
-  repeat-scan conditional hits in the live local cluster before closing this
-  item.
+- [x] Long-running collector with health probes and in-memory installation token
+      reuse. On k3d with the live pilot App (2026-12-15), the first sweep
+      published 13 repositories with 132 GitHub requests and no `304`s; the
+      next published 13 repositories with 120 `304`s out of 131 requests.
+      Tokens are never persisted.
 - [x] Put the organization in alert labels so notifications name it directly
       (one alert instance per organization; verified on k3d).
 - [x] Export bounded collection, compliance, and sampled Actions aggregates as
   OTel metrics, with a private Prometheus scrape endpoint and optional OTLP/HTTP
-  endpoint. Unit tests cover exposition and a local OTLP receiver; PostgreSQL
-  remains the evidence store ([self-monitoring](self-monitoring.md)).
+  endpoint. The pilot scrape reported 13 repositories, and a unit test
+  exercised export to a local OTLP receiver. PostgreSQL remains the evidence
+  store ([self-monitoring](self-monitoring.md)).
 - Validate the telemetry path against an open backend, support the bundled and
   adopter-provided monitoring profiles, and exercise exporter-failure alerting.
 - Optional `otelcol-contrib` example with the GitHub receiver for activity
