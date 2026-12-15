@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/m4s-b3n/vimes/internal/config"
@@ -20,6 +21,7 @@ import (
 	prometheusExporter "go.opentelemetry.io/otel/exporters/prometheus"
 	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	"go.opentelemetry.io/otel/sdk/resource"
 )
 
@@ -28,6 +30,21 @@ const maxHeadersFileBytes = 16 << 10
 type findingKey struct {
 	control string
 	status  string
+}
+
+type monitoredExporter struct {
+	sdkmetric.Exporter
+	failures atomic.Int64
+}
+
+func (e *monitoredExporter) Export(ctx context.Context, data *metricdata.ResourceMetrics) error {
+	err := e.Exporter.Export(ctx, data)
+	if err != nil {
+		e.failures.Add(1)
+	} else {
+		e.failures.Store(0)
+	}
+	return err
 }
 
 type Metrics struct {
@@ -61,6 +78,7 @@ func New(ctx context.Context, telemetry config.Telemetry) (*Metrics, error) {
 		sdkmetric.WithResource(resource.NewSchemaless(attribute.String("service.name", "vimes"))),
 		sdkmetric.WithReader(prometheusReader),
 	}
+	var otlp *monitoredExporter
 	if endpoint := telemetry.OTLP.Endpoint; endpoint != "" {
 		headers, err := readHeaders(telemetry.OTLP.HeadersFile)
 		if err != nil {
@@ -74,7 +92,8 @@ func New(ctx context.Context, telemetry config.Telemetry) (*Metrics, error) {
 		if err != nil {
 			return nil, fmt.Errorf("create OTLP metrics exporter: %w", err)
 		}
-		options = append(options, sdkmetric.WithReader(sdkmetric.NewPeriodicReader(exporter,
+		otlp = &monitoredExporter{Exporter: exporter}
+		options = append(options, sdkmetric.WithReader(sdkmetric.NewPeriodicReader(otlp,
 			sdkmetric.WithInterval(30*time.Second), sdkmetric.WithTimeout(5*time.Second))))
 	}
 	provider := sdkmetric.NewMeterProvider(options...)
@@ -129,6 +148,17 @@ func New(ctx context.Context, telemetry config.Telemetry) (*Metrics, error) {
 	}, metrics.repositories, metrics.findings, metrics.jobs, metrics.lastSuccess)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("register metrics callback: %w", err), provider.Shutdown(ctx))
+	}
+	if otlp != nil {
+		_, err := meter.Int64ObservableGauge("vimes.telemetry.otlp.export.consecutive_failures",
+			metric.WithDescription("Consecutive unsuccessful OTLP metrics exports."),
+			metric.WithInt64Callback(func(_ context.Context, observer metric.Int64Observer) error {
+				observer.Observe(otlp.failures.Load())
+				return nil
+			}))
+		if err != nil {
+			return nil, errors.Join(fmt.Errorf("register OTLP health metric: %w", err), provider.Shutdown(ctx))
+		}
 	}
 	return metrics, nil
 }

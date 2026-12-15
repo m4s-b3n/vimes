@@ -77,6 +77,9 @@ permissions, support, licenses, and advisories at implementation time.
   auth is a static bearer token; codeowners are "seeking new".
 - [Prometheus naming and labels](https://prometheus.io/docs/practices/naming/):
   units and cardinality discipline; transport naming can differ from OTel.
+- [Prometheus OTLP receiver](https://prometheus.io/docs/guides/opentelemetry/)
+  and [rule tests](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/):
+  receiver flag, endpoint, metric translation, and tested alert timing.
 - [Grafana PostgreSQL datasource](https://grafana.com/docs/grafana/latest/datasources/postgres/configure/):
   bundled datasource, TLS modes, and restricted DB role requirement.
 - [Grafana provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/):

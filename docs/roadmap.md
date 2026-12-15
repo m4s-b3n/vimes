@@ -113,8 +113,12 @@ Depends on milestone 1 evidence.
   endpoint. The pilot scrape reported 13 repositories, and a unit test
   exercised export to a local OTLP receiver. PostgreSQL remains the evidence
   store ([self-monitoring](self-monitoring.md)).
-- Validate the telemetry path against an open backend, support the bundled and
-  adopter-provided monitoring profiles, and exercise exporter-failure alerting.
+- [x] Verify OTLP delivery to an open backend. Prometheus 3.17.0 received a
+      synthetic Vimes report; Go tests verified failure and recovery through
+      independent scraping, and `promtool` verified alert firing and resolution
+      ([integration](self-monitoring.md#integrate-with-prometheus)).
+- Package an optional bundled monitoring profile and validate end-to-end
+  notification delivery with it and an adopter-provided backend.
 - Optional `otelcol-contrib` example with the GitHub receiver for activity
   metrics and Actions webhook traces, instead of writing that collection.
 - Focused CI checks, dependency updates, vulnerability/secret scanning, SBOM,

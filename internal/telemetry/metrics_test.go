@@ -107,4 +107,52 @@ func TestOTLPExporterSendsMetricsAndHeaders(t *testing.T) {
 	}
 }
 
+func TestOTLPFailureAndRecoveryAreVisibleOnScrape(t *testing.T) {
+	var reject atomic.Bool
+	reject.Store(true)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if reject.Load() {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	metrics, err := New(t.Context(), config.Telemetry{OTLP: config.OTLP{Endpoint: server.URL + "/v1/metrics"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := metrics.Shutdown(context.Background()); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	checkScrape := func(want string) {
+		t.Helper()
+		response := httptest.NewRecorder()
+		metrics.Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+		if response.Code == http.StatusOK {
+			for line := range strings.SplitSeq(response.Body.String(), "\n") {
+				if strings.HasPrefix(line, "vimes_telemetry_otlp_export_consecutive_failures{") &&
+					strings.HasSuffix(line, "} "+want) {
+					return
+				}
+			}
+		}
+		t.Fatalf("want %s consecutive failures; got %d:\n%s", want, response.Code, response.Body)
+	}
+	for range 3 {
+		if err := metrics.provider.ForceFlush(t.Context()); err == nil {
+			t.Fatal("OTLP receiver rejection must return an export error")
+		}
+	}
+	checkScrape("3")
+	reject.Store(false)
+	if err := metrics.provider.ForceFlush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	checkScrape("0")
+}
+
 func timePointer(value time.Time) *time.Time { return &value }

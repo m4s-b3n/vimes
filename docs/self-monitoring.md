@@ -20,17 +20,62 @@ endpoint and mounted-header configuration.
 | Current compliance findings | control ID and bounded finding status |
 | Sampled Actions jobs and duration | bounded job conclusion |
 | Last successful collection timestamp | none |
+| Consecutive unsuccessful OTLP exports, when enabled | none |
 
 Repository names, job IDs, URLs, and arbitrary messages are not metric
 dimensions. Metrics are aggregates of the latest published report, not a
 replacement for PostgreSQL evidence. `go test ./internal/telemetry` exercises
-Prometheus exposition and sends OTLP/HTTP to a local test receiver; this does
-not validate a deployed Collector or external backend.
+Prometheus exposition, OTLP headers, and recovery after a rejected export.
+On 2026-12-15, a synthetic report sent by the Vimes exporter to a disposable
+Prometheus 3.17.0 OTLP receiver was queryable as
+`vimes_repository_observed{job="vimes"} == 3`.
 
 Not implemented yet: process/Go runtime and database metrics, quota/reset
-signals, telemetry-loss metrics, a bundled Collector profile, or telemetry
-dashboards and alert rules for exporter failures. Keep the existing health
-endpoints and structured logs available if an exporter is unavailable.
+signals, a bundled Collector profile, or telemetry dashboards. Keep the
+existing health endpoints and structured logs available if an exporter is
+unavailable.
+
+### Integrate with Prometheus
+
+For pull-only collection, scrape `collector.vimes.svc:8080/metrics` from an
+authorized Prometheus instance. Use the actual namespace of the Helm release.
+No receiver flag or OTLP configuration is needed.
+
+For a **single-deployment, private lab**, enable Prometheus'
+[OTLP receiver](https://prometheus.io/docs/guides/opentelemetry/) with
+`--web.enable-otlp-receiver` and set `telemetry.otlpEndpoint` to the full
+`http://prometheus.monitoring.svc:9090/api/v1/otlp/v1/metrics` URL. For an
+adopter-provided protected receiver, use verified HTTPS and mounted
+authentication headers. Do not expose an unauthenticated receiver publicly.
+If combining installations, use an adopter-provided telemetry pipeline that
+adds distinct installation identity before ingestion.
+
+The [export failure rule](../deploy/prometheus/alerts.yaml) needs an
+**independent scrape**, even when ordinary metrics are pushed. Stage the rule
+file in Prometheus and merge this fragment into its configuration:
+
+```yaml
+rule_files:
+  - /etc/prometheus/rules/vimes.yaml
+scrape_configs:
+  - job_name: vimes-otlp-health
+    static_configs:
+      - targets: [collector.vimes.svc:8080]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: vimes_telemetry_otlp_export_consecutive_failures
+        action: keep
+```
+
+The metric resets after an accepted export. The rule warns once at least
+three consecutive failures persist for a minute; it does not detect a
+scrape outage. Alert on target availability separately and use an independent
+monitor if the primary metrics backend itself can be lost. Validate rule
+firing and resolution with:
+
+```sh
+promtool test rules deploy/prometheus/testdata/alerts.test.yaml
+```
 
 ## Questions operators must be able to answer
 
