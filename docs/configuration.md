@@ -1,7 +1,7 @@
 # Configuration contract
 
-Status: the collector configuration below is **implemented** (`v1alpha1`).
-The larger target model and custom policies further down are still design drafts.
+Status: the collector configuration and the policy baseline below are
+**implemented** (`v1alpha1`). The larger target model further down is a design draft.
 
 ## Implemented: collector configuration `v1alpha1`
 
@@ -16,13 +16,13 @@ kind: Configuration
 github:
   organization: my-org
   app:
-    id: 123456                     # numeric App ID, not a secret
+    id: 123456 # numeric App ID, not a secret
     privateKeyFile: /var/run/secrets/vimes/github-app/key.pem
 collection:
-  requestBudget: 400               # hard cap on GitHub requests per scan
+  requestBudget: 400 # hard cap on GitHub requests per scan
   timeout: 3m
-  readBranchMetadata: false        # true only with Contents: read
-  conditionalRequests: false       # see note below
+  readBranchMetadata: false # true only with Contents: read
+  conditionalRequests: false # see note below
 storage:
   databaseURLFile: /var/run/secrets/vimes/database/url
   retention: 720h
@@ -50,6 +50,97 @@ installation token, so cross-scan `304 Not Modified` answers do not happen
 today. Checked live 2026-12-15: the same token got 304; a new token got 200 with
 a different ETag. Keep it off until the collector reuses tokens across scans.
 See [GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests).
+
+## Implemented: policy baseline
+
+Every scan evaluates the **Vimes baseline** (`vimes.dev/baseline/v1alpha1`) in
+embedded OPA/Rego ([ADR-0011](adr/0011-select-a-policy-engine-for-github-evidence.md)).
+No `policy` section means the defaults below.
+
+```mermaid
+flowchart LR
+    G[GitHub evidence] --> F[Typed facts<br/>vimes.dev/facts/v1alpha1]
+    F --> P[Baseline + custom Rego]
+    C[policy: in the bundle] --> P
+    P --> R[Findings per repo × control]
+    R --> D[Dashboards / vimes findings]
+```
+
+| Control                        | Severity | Default | Checks                                    |
+| ------------------------------ | -------- | ------- | ----------------------------------------- |
+| `default-branch-protected`     | high     | on      | a ruleset rule or branch protection       |
+| `pull-request-required`        | high     | on      | changes go through a pull request         |
+| `approvals-required`           | medium   | on      | at least `minApprovals` (default 1, 0–10) |
+| `status-checks-required`       | medium   | on      | required status checks                    |
+| `force-push-blocked`           | high     | on      | force pushes blocked                      |
+| `deletion-blocked`             | high     | on      | branch deletion blocked                   |
+| `actions-allowed-restricted`   | medium   | on      | Actions not set to "allow all actions"    |
+| `actions-sha-pinning-required` | medium   | on      | Actions must be pinned to a full SHA      |
+| `code-owner-review-required`   | low      | off     | code owner review                         |
+| `stale-reviews-dismissed`      | low      | off     | new pushes dismiss approvals              |
+| `signed-commits-required`      | low      | off     | signed commits                            |
+| `linear-history-required`      | low      | off     | linear history                            |
+
+Facts combine active rulesets (`GET /repos/{owner}/{repo}/rules/branches/{branch}`)
+with legacy branch protection: a setting is `true` if either source enforces
+it, `false` only if both are readable and neither does, otherwise unknown.
+Bypass actors and admin enforcement are not assessed yet.
+
+Tune it in the bundle ([full example](../examples/configuration/vimes.yaml)):
+
+```yaml
+policy:
+  controls:
+    approvals-required:
+      parameters: { minApprovals: 2 }
+    signed-commits-required:
+      enabled: true
+      repositories: { visibility: [public] } # also include/exclude globs, includeArchived
+  custom: # max 50; package vimes.main, result := {status, reason}
+    - id: no-public-archives
+      title: Archived repositories are private
+      severity: low
+      repositories: { includeArchived: true }
+      rego: |
+        package vimes.main
+        result := {"status": "fail", "reason": "Archived repository is still public"} if {
+          input.repository.archived
+          input.repository.visibility == "public"
+        } else := {"status": "pass", "reason": "ok"}
+  exceptions: # max 1000
+    - control: status-checks-required
+      repository: legacy-app # short name
+      reason: No CI yet; migration tracked in the platform backlog
+      expires: 2027-03-31 # required; valid through this day (UTC)
+      reference: https://github.com/my-org/platform/issues/42
+```
+
+Custom Rego gets `input.repository` (the facts) and `input.parameters`. It has
+no network access (`http.send` is denied), a 1 s timeout, and size limits.
+`vimes validate` compiles it offline.
+
+An active exception turns `fail` or `unknown` into `excepted`; it never hides
+the finding, and an expired one stops applying automatically. Archived
+repositories are `not_applicable` unless the selector sets `includeArchived`.
+
+Explain and preview:
+
+```sh
+# Latest published findings with the facts behind them (reads the database)
+$ vimes findings --config vimes.yaml --repository my-repo > findings.json
+# Preview a policy change against those facts; no GitHub or database access
+$ vimes evaluate --config candidate.yaml --facts findings.json
+```
+
+Both print a `vimes.dev/findings/v1alpha1` JSON document. The Compliance
+dashboard shows pass rate per control, a repository × control matrix, and
+exceptions.
+
+Observed 2026-12-15: for a readable but unprotected branch, the legacy
+protection endpoint returns `404` with message `Branch not protected`. Vimes
+treats that message as "no legacy protection" (complete evidence); any other
+404 stays `not_found_or_hidden` (unknown). This message is not a documented
+contract.
 
 ## Target model
 
@@ -106,37 +197,11 @@ Names and IDs above are placeholders. Cadences and retention are hypotheses, not
 capacity promises. Selection never expands App installation access. Credentials
 and deployment identity must never be inferred from these example values.
 
-### Example custom policy
+### Policies
 
-This is the original CEL-shaped draft, superseded by
-[ADR-0011](adr/0011-select-a-policy-engine-for-github-evidence.md) (embedded
-OPA/Rego). Rewrite it as Rego policy bundles with the first implementation.
-
-```yaml
-apiVersion: vimes.dev/v1alpha1
-kind: PolicySet
-metadata:
-  name: community-baseline
-spec:
-  policies:
-    - id: default-branch-review
-      description: Require active review protection for ordinary writes
-      severity: high
-      select: "!repository.archived"
-      requires: [default_branch_protection]
-      assert: "protection.enforced && protection.approvals >= 2"
-      message: Default branch needs active protection with two approvals
-```
-
-The example assumes a **future normalized contract**, not raw GitHub JSON:
-`protection.enforced` must be defined in terms of ref applicability, active
-enforcement, and policy actor scope. Bypasses must be visible separately. This
-predicate alone is not proof that administrators or Apps cannot bypass protection.
-Typed inputs and their documented semantics must ship before this policy can run.
-
-Policy selection is separate from evidence evaluation. Exclusions and exceptions
-must be visible and versioned, with reason, owner, and expiry for waivers.
-Do not silently remove excluded repositories from coverage totals.
+Implemented as the [policy baseline](#implemented-policy-baseline). The earlier
+CEL-shaped draft was superseded by
+[ADR-0011](adr/0011-select-a-policy-engine-for-github-evidence.md).
 
 ## Evaluation results
 
@@ -147,6 +212,7 @@ Do not silently remove excluded repositories from coverage totals.
 | `unknown`        | Evidence missing, stale, incomplete, forbidden, or ambiguous |
 | `not_applicable` | Explicit selection/applicability rule excludes this check    |
 | `error`          | Invalid check or evaluation/processing failure               |
+| `excepted`       | `fail` or `unknown` covered by an active, expiring exception |
 
 Report exclusions and waived findings separately from successful checks.
 Do not make unknown checks green or compute a score that hides missing coverage.
@@ -189,7 +255,7 @@ definitions. Dashboard filters are temporary query inputs, not saved policy.
 Sandbox edits must export before promotion. Reject direct durable production UI
 edits; any future authoring UI uses the same validation/export model.
 
-Future CLI acceptance contract: validate offline (implemented as
-`vimes validate`), preview with evidence, explain findings, export without
-secrets, and activate atomically. A failed reload keeps the last known valid
+Future CLI acceptance contract: validate offline (`vimes validate`), preview
+with evidence (`vimes evaluate`), explain findings (`vimes findings`), export
+without secrets, and activate atomically. A failed reload keeps the last known valid
 bundle **and** raises an explicit config-error condition.

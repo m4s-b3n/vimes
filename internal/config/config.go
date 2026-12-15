@@ -6,6 +6,7 @@ package config
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -18,23 +19,26 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/m4s-b3n/vimes/internal/baseline"
 )
 
 const (
 	APIVersion = "vimes.dev/v1alpha1"
 	Kind       = "Configuration"
 
-	maxBundleBytes = 64 << 10
+	maxBundleBytes = 256 << 10
 )
 
 var organizationPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}$`)
 
 type Configuration struct {
-	APIVersion string     `yaml:"apiVersion" json:"apiVersion"`
-	Kind       string     `yaml:"kind" json:"kind"`
-	GitHub     GitHub     `yaml:"github" json:"github"`
-	Collection Collection `yaml:"collection" json:"collection"`
-	Storage    Storage    `yaml:"storage" json:"storage"`
+	APIVersion string        `yaml:"apiVersion" json:"apiVersion"`
+	Kind       string        `yaml:"kind" json:"kind"`
+	GitHub     GitHub        `yaml:"github" json:"github"`
+	Collection Collection    `yaml:"collection" json:"collection"`
+	Storage    Storage       `yaml:"storage" json:"storage"`
+	Policy     baseline.Spec `yaml:"policy" json:"policy,omitzero"`
 }
 
 type GitHub struct {
@@ -165,6 +169,9 @@ func (c Configuration) Validate() error {
 	}
 	if c.Storage.Retention.Duration < time.Hour || c.Storage.Retention.Duration > 366*24*time.Hour {
 		add("storage.retention", "must be between 1h and 8784h")
+	}
+	for _, problem := range baseline.Validate(context.Background(), c.Policy) {
+		add(problem.Field, problem.Message)
 	}
 	if len(problems) > 0 {
 		return &ValidationError{Errors: problems}

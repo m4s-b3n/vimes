@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/m4s-b3n/vimes/internal/baseline"
 )
 
 const valid = `apiVersion: vimes.dev/v1alpha1
@@ -97,6 +99,39 @@ func TestSchemaMatchesGoTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	compare(t, "", schema, reflect.TypeOf(Configuration{}))
+}
+
+func TestSchemaListsCatalogControls(t *testing.T) {
+	raw, err := os.ReadFile("../../schemas/configuration.v1alpha1.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Properties struct {
+			Policy struct {
+				Properties struct {
+					Controls struct {
+						Properties map[string]any `json:"properties"`
+					} `json:"controls"`
+				} `json:"properties"`
+			} `json:"policy"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		t.Fatal(err)
+	}
+	var want, got []string
+	for _, control := range baseline.Catalog() {
+		want = append(want, control.ID)
+	}
+	for id := range schema.Properties.Policy.Properties.Controls.Properties {
+		got = append(got, id)
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(want, got) {
+		t.Fatalf("schema controls %v, catalog %v", got, want)
+	}
 }
 
 func compare(t *testing.T, path string, schema map[string]any, typ reflect.Type) {

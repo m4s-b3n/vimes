@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/m4s-b3n/vimes/internal/baseline"
 	"github.com/m4s-b3n/vimes/internal/config"
 	"github.com/m4s-b3n/vimes/internal/githubclient"
 	"github.com/m4s-b3n/vimes/internal/insights"
@@ -22,6 +23,12 @@ import (
 
 const inventorySchema = "vimes.github.inventory.v1alpha1"
 const defaultObservationRetention = 30 * 24 * time.Hour
+
+const usage = `usage:
+  vimes {validate|migrate|collect} --config FILE
+  vimes findings --config FILE [--repository NAME]
+  vimes evaluate --config FILE --facts FINDINGS_FILE
+  vimes {inventory|snapshot} [--org ORGANIZATION] [--app-id ID] [--key-file PATH] [--database-url-file PATH]`
 
 type inventoryDocument struct {
 	APIVersion   string                    `json:"api_version"`
@@ -40,11 +47,11 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv func(string) (string, bool)) (runErr error) {
-	if len(args) == 0 || !slices.Contains([]string{"inventory", "snapshot", "migrate", "collect", "validate"}, args[0]) {
-		return errors.New("usage: vimes {validate|migrate|collect} --config FILE | vimes {inventory|snapshot} [--org ORGANIZATION] [--app-id ID] [--key-file PATH] [--database-url-file PATH]")
+	if len(args) == 0 || !slices.Contains([]string{"inventory", "snapshot", "migrate", "collect", "validate", "findings", "evaluate"}, args[0]) {
+		return errors.New(usage)
 	}
 	command := args[0]
-	if command == "validate" || command == "collect" {
+	if slices.Contains([]string{"validate", "collect", "findings", "evaluate"}, command) {
 		return runWithConfig(ctx, command, args[1:], out, errOut)
 	}
 
@@ -171,11 +178,18 @@ func runWithConfig(ctx context.Context, command string, args []string, out, errO
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(errOut)
 	configPath := flags.String("config", "", "Vimes configuration file")
+	var repository, factsPath string
+	if command == "findings" {
+		flags.StringVar(&repository, "repository", "", "only this repository (full or short name)")
+	}
+	if command == "evaluate" {
+		flags.StringVar(&factsPath, "facts", "", "findings document exported by 'vimes findings'")
+	}
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *configPath == "" {
-		return fmt.Errorf("usage: vimes %s --config FILE", command)
+	if flags.NArg() != 0 || *configPath == "" || (command == "evaluate" && factsPath == "") {
+		return errors.New(usage)
 	}
 	bundle, err := loadConfig(*configPath)
 	if command == "validate" {
@@ -202,18 +216,65 @@ func runWithConfig(ctx context.Context, command string, args []string, out, errO
 	if err != nil {
 		return err
 	}
+	if command == "evaluate" {
+		return evaluate(ctx, bundle, factsPath, out)
+	}
 	db, err := openDatabase(ctx, bundle.Storage.DatabaseURLFile)
 	if err != nil {
 		return err
 	}
 	defer closeDatabase(db, &runErr)
+	if command == "findings" {
+		report, ok, err := db.LatestPublishedReport(ctx, bundle.GitHub.Organization)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return errors.New("no published collection yet; run 'vimes collect' first")
+		}
+		return writeJSON(out, report.Export(bundle.GitHub.Organization, repository))
+	}
 	return collect(ctx, db, bundle, out)
+}
+
+// evaluate previews the bundle's policy against exported facts offline.
+func evaluate(ctx context.Context, bundle config.Configuration, factsPath string, out io.Writer) error {
+	policies, err := baseline.Compile(ctx, bundle.Policy)
+	if err != nil {
+		return err
+	}
+	file, err := os.Open(factsPath)
+	if err != nil {
+		return fmt.Errorf("open facts: %w", err)
+	}
+	defer file.Close()
+	var document insights.Findings
+	decoder := json.NewDecoder(io.LimitReader(file, 64<<20))
+	if err := decoder.Decode(&document); err != nil {
+		return fmt.Errorf("decode facts: %w", err)
+	}
+	if document.APIVersion != insights.FindingsVersion {
+		return fmt.Errorf("facts apiVersion %q, want %q", document.APIVersion, insights.FindingsVersion)
+	}
+	report := document.Report()
+	report.Evaluate(ctx, policies, time.Now())
+	return writeJSON(out, report.Export(document.Organization, ""))
+}
+
+func writeJSON(out io.Writer, value any) error {
+	encoder := json.NewEncoder(out)
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(value)
 }
 
 func collect(ctx context.Context, db *storage.Database, bundle config.Configuration, out io.Writer) (runErr error) {
 	logger := slog.New(slog.NewJSONHandler(out, nil))
 	organization := bundle.GitHub.Organization
 	retention := bundle.Storage.Retention.Duration
+	policies, err := baseline.Compile(ctx, bundle.Policy)
+	if err != nil {
+		return err
+	}
 	previous, _, err := db.LatestPublishedReport(ctx, organization)
 	if err != nil {
 		return err
@@ -276,10 +337,7 @@ func collect(ctx context.Context, db *storage.Database, bundle config.Configurat
 	if err != nil {
 		return err
 	}
-	built, err := insights.Build(ctx, snapshot)
-	if err != nil {
-		return err
-	}
+	built := insights.Build(snapshot)
 	built.ConfigDigest = report.ConfigDigest
 	deferred := map[string]bool{}
 	for _, repository := range snapshot.RepositorySnapshots {
@@ -288,6 +346,7 @@ func collect(ctx context.Context, db *storage.Database, bundle config.Configurat
 		}
 	}
 	built.CarryForward(previous, deferred)
+	built.Evaluate(ctx, policies, time.Now())
 	report = built
 	inventory := githubclient.Inventory{Complete: snapshot.Repositories.Complete, Pages: snapshot.Repositories.Pages}
 	if err := json.Unmarshal(snapshot.Repositories.Data, &inventory.Repositories); err != nil {

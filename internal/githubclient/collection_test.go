@@ -192,3 +192,21 @@ func testAPIClient(t *testing.T, server *httptest.Server) *github.Client {
 func serverURL(request *http.Request) string {
 	return "http://" + request.Host
 }
+
+func TestLegacyProtectionDistinguishesAbsentFromHidden(t *testing.T) {
+	for message, want := range map[string]EvidenceStatus{
+		"Branch not protected": EvidenceAbsent,
+		"Not Found":            EvidenceNotFound,
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			writer.WriteHeader(http.StatusNotFound)
+			_, _ = fmt.Fprintf(writer, `{"message":%q}`, message)
+		}))
+		client := &Client{api: testAPIClient(t, server)}
+		evidence := client.fetchObjectOrAbsent(context.Background(), "repos/o/r/branches/main/protection", branchNotProtected)
+		server.Close()
+		if evidence.Status != want || evidenceComplete(evidence) != (want == EvidenceAbsent) {
+			t.Errorf("%s: got %+v", message, evidence)
+		}
+	}
+}

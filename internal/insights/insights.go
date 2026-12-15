@@ -3,32 +3,34 @@ package insights
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/m4s-b3n/vimes/internal/baseline"
+	"github.com/m4s-b3n/vimes/internal/facts"
 	"github.com/m4s-b3n/vimes/internal/githubclient"
 	"github.com/m4s-b3n/vimes/internal/policy"
 )
 
-//go:embed default_branch.rego
-var baseline string
+const branchControl = "default-branch-protected"
 
 type Report struct {
-	ConfigDigest    string       `json:"config_digest,omitempty"`
-	Requests        int          `json:"requests,omitempty"`
-	ConditionalHits int          `json:"conditional_hits"`
-	CarriedForward  int          `json:"carried_forward"`
-	MaxRSSBytes     int64        `json:"max_rss_bytes,omitempty"`
-	CPUSeconds      float64      `json:"cpu_seconds,omitempty"`
-	DatabaseBytes   int64        `json:"database_bytes,omitempty"`
-	Repositories    []Repository `json:"repositories,omitempty"`
-	Runners         []Runner     `json:"runners,omitempty"`
-	Groups          []Group      `json:"groups,omitempty"`
-	Jobs            []Job        `json:"jobs,omitempty"`
-	Coverage        []Coverage   `json:"coverage,omitempty"`
+	Baseline        string                 `json:"baseline,omitempty"`
+	Controls        []baseline.ControlInfo `json:"controls,omitempty"`
+	ConfigDigest    string                 `json:"config_digest,omitempty"`
+	Requests        int                    `json:"requests,omitempty"`
+	ConditionalHits int                    `json:"conditional_hits"`
+	CarriedForward  int                    `json:"carried_forward"`
+	MaxRSSBytes     int64                  `json:"max_rss_bytes,omitempty"`
+	CPUSeconds      float64                `json:"cpu_seconds,omitempty"`
+	DatabaseBytes   int64                  `json:"database_bytes,omitempty"`
+	Repositories    []Repository           `json:"repositories,omitempty"`
+	Runners         []Runner               `json:"runners,omitempty"`
+	Groups          []Group                `json:"groups,omitempty"`
+	Jobs            []Job                  `json:"jobs,omitempty"`
+	Coverage        []Coverage             `json:"coverage,omitempty"`
 }
 
 type Repository struct {
@@ -40,6 +42,10 @@ type Repository struct {
 	ActionsEnabled  *bool         `json:"actions_enabled"`
 	ObservedAt      time.Time     `json:"observed_at"`
 	CarriedForward  bool          `json:"carried_forward,omitempty"`
+	// Facts are kept so carried-forward repositories are re-evaluated under
+	// the current policy and findings can be explained later.
+	Facts    *facts.Repository  `json:"facts,omitempty"`
+	Findings []baseline.Finding `json:"findings,omitempty"`
 }
 
 type Runner struct {
@@ -83,18 +89,9 @@ type Coverage struct {
 	Remaining *int   `json:"remaining"`
 }
 
-type BranchFacts struct {
-	Archived        bool  `json:"archived"`
-	ActiveRules     *int  `json:"active_rules"`
-	LegacyAvailable bool  `json:"legacy_available"`
-	BranchProtected *bool `json:"branch_protected"`
-}
-
-func Build(ctx context.Context, snapshot githubclient.Snapshot) (Report, error) {
-	evaluator, err := policy.Compile(ctx, baseline, policy.DefaultLimits())
-	if err != nil {
-		return Report{}, err
-	}
+// Build projects a snapshot to a report with facts but no findings yet; call
+// Evaluate after carrying earlier results forward.
+func Build(snapshot githubclient.Snapshot) Report {
 	var report Report
 	report.addEvidence(snapshot.Organization, "inventory", snapshot.Repositories)
 	report.addEvidence(snapshot.Organization, "teams", snapshot.Teams)
@@ -119,26 +116,10 @@ func Build(ctx context.Context, snapshot githubclient.Snapshot) (Report, error) 
 	}
 	for _, repo := range snapshot.RepositorySnapshots {
 		name := repo.Repository.FullName
-		var legacy map[string]json.RawMessage
-		if repo.LegacyBranchProtection.Status == githubclient.EvidenceAvailable && repo.LegacyBranchProtection.Complete {
-			legacy = evidenceData[map[string]json.RawMessage](repo.LegacyBranchProtection)
-		}
-		flags := BranchFacts{
-			Archived: repo.Repository.Archived, ActiveRules: activeRules(repo.EffectiveBranchRules),
-			LegacyAvailable: len(legacy) > 0,
-			BranchProtected: evidenceData[struct{ Protected *bool }](repo.Branch).Protected,
-		}
-		raw, err := json.Marshal(flags)
-		if err != nil {
-			return Report{}, err
-		}
-		result, err := evaluator.Evaluate(ctx, raw)
-		if err != nil {
-			return Report{}, err
-		}
+		repositoryFacts := facts.FromSnapshot(repo)
 		report.Repositories = append(report.Repositories, Repository{
-			Name: name, Branch: repo.Repository.DefaultBranch, Result: result,
-			ActiveRules: flags.ActiveRules, VisibleRulesets: count(repo.Rulesets),
+			Name: name, Branch: repo.Repository.DefaultBranch, Facts: &repositoryFacts,
+			ActiveRules: repositoryFacts.Branch.ActiveRules, VisibleRulesets: count(repo.Rulesets),
 			ActionsEnabled: evidenceData[struct{ Enabled *bool }](repo.ActionsPermissions).Enabled,
 			ObservedAt:     snapshot.ObservedAt,
 		})
@@ -163,7 +144,29 @@ func Build(ctx context.Context, snapshot githubclient.Snapshot) (Report, error) 
 			}
 		}
 	}
-	return report, nil
+	return report
+}
+
+// Evaluate applies the policy set to every repository's facts. The legacy
+// per-repository result mirrors the default-branch-protected finding.
+func (r *Report) Evaluate(ctx context.Context, set *baseline.Set, now time.Time) {
+	r.Baseline = baseline.Version
+	r.Controls = set.Controls()
+	for i := range r.Repositories {
+		repository := &r.Repositories[i]
+		if repository.Facts == nil {
+			// Collections before the fact contract stored only this result.
+			repository.Findings = []baseline.Finding{{Control: branchControl, Status: repository.Result.Status, Reason: repository.Result.Reason}}
+			continue
+		}
+		repository.Findings = set.Evaluate(ctx, *repository.Facts, now)
+		repository.Result = policy.Result{Status: policy.StatusNotApplicable, Reason: "Not evaluated by " + branchControl}
+		for _, finding := range repository.Findings {
+			if finding.Control == branchControl {
+				repository.Result = policy.Result{Status: finding.Status, Reason: finding.Reason}
+			}
+		}
+	}
 }
 
 // CarryForward replaces findings for deferred repositories with their most
@@ -264,19 +267,57 @@ func count(e githubclient.Evidence) *int {
 	return &size
 }
 
-func activeRules(e githubclient.Evidence) *int {
-	if !e.Complete {
-		return nil
-	}
-	rules := evidenceData[[]struct{ Type string }](e)
-	if rules == nil {
-		return nil
-	}
-	for _, rule := range rules {
-		if rule.Type == "" {
-			return nil
+// FindingsVersion identifies the exported findings document.
+const FindingsVersion = "vimes.dev/findings/v1alpha1"
+
+// Findings is the explainable export of one report: the facts each finding
+// was derived from, so it can be audited or re-evaluated offline.
+type Findings struct {
+	APIVersion   string                 `json:"apiVersion"`
+	Organization string                 `json:"organization,omitempty"`
+	Baseline     string                 `json:"baseline,omitempty"`
+	Controls     []baseline.ControlInfo `json:"controls"`
+	Repositories []RepositoryFindings   `json:"repositories"`
+}
+
+type RepositoryFindings struct {
+	Repository     string             `json:"repository"`
+	ObservedAt     time.Time          `json:"observed_at"`
+	CarriedForward bool               `json:"carried_forward,omitempty"`
+	Facts          *facts.Repository  `json:"facts,omitempty"`
+	Findings       []baseline.Finding `json:"findings"`
+}
+
+// Export returns the findings document, optionally for one repository
+// matched by full or short name.
+func (r Report) Export(organization, repository string) Findings {
+	document := Findings{APIVersion: FindingsVersion, Organization: organization, Baseline: r.Baseline,
+		Controls: r.Controls, Repositories: []RepositoryFindings{}}
+	for _, item := range r.Repositories {
+		if repository != "" && item.Name != repository && (item.Facts == nil || item.Facts.Name != repository) {
+			continue
 		}
+		document.Repositories = append(document.Repositories, RepositoryFindings{
+			Repository: item.Name, ObservedAt: item.ObservedAt, CarriedForward: item.CarriedForward,
+			Facts: item.Facts, Findings: item.Findings,
+		})
 	}
-	n := len(rules)
-	return &n
+	return document
+}
+
+// Report rebuilds a report from an exported document so a new policy can be
+// previewed against recorded facts without GitHub or database access.
+func (f Findings) Report() Report {
+	var report Report
+	for _, item := range f.Repositories {
+		repository := Repository{Name: item.Repository, ObservedAt: item.ObservedAt, CarriedForward: item.CarriedForward, Facts: item.Facts}
+		repository.Result = policy.Result{Status: policy.StatusUnknown, Reason: "No recorded facts"}
+		for _, finding := range item.Findings {
+			if item.Facts == nil && finding.Control == branchControl {
+				repository.Result = policy.Result{Status: finding.Status, Reason: finding.Reason}
+			}
+		}
+		report.Repositories = append(report.Repositories, repository)
+	}
+	return report
 }

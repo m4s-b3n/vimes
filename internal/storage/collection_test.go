@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/m4s-b3n/vimes/internal/baseline"
 	"github.com/m4s-b3n/vimes/internal/githubclient"
 	"github.com/m4s-b3n/vimes/internal/insights"
 	"github.com/m4s-b3n/vimes/internal/policy"
@@ -82,7 +83,14 @@ func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	observed := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
-	report := insights.Report{Repositories: []insights.Repository{{Name: "o/a", Result: policy.Result{Status: "pass"}, ObservedAt: observed}}}
+	report := insights.Report{
+		Controls: []baseline.ControlInfo{{ID: "force-push-blocked", Title: "Force pushes blocked", Severity: "high", Source: "baseline"}},
+		Repositories: []insights.Repository{
+			{Name: "o/a", Result: policy.Result{Status: "pass"}, ObservedAt: observed},
+			{Name: "o/b", ObservedAt: observed, Findings: []baseline.Finding{{Control: "force-push-blocked", Status: baseline.StatusExcepted, Reason: "r",
+				Exception: &baseline.AppliedException{Reason: "migration", Expires: "2027-01-31", Active: true}}}},
+		},
+	}
 	if err := db.FinishInsights(ctx, published, "partial", report); err != nil {
 		t.Fatal(err)
 	}
@@ -98,6 +106,18 @@ func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
 	if err := db.db.QueryRow(`SELECT carried_forward, evidence_observed_at FROM vimes_compliance WHERE organization = $1`, organization).Scan(&carried, &evidenceAt); err != nil ||
 		carried || !evidenceAt.Equal(observed) {
 		t.Fatalf("compliance view: carried=%v at=%v err=%v", carried, evidenceAt, err)
+	}
+	var control, severity string
+	var expires time.Time
+	var active bool
+	if err := db.db.QueryRow(`SELECT control, severity, exception_expires, exception_active FROM vimes_findings
+		WHERE organization = $1 AND repository = 'o/b'`, organization).Scan(&control, &severity, &expires, &active); err != nil ||
+		severity != "high" || expires.Format(time.DateOnly) != "2027-01-31" || !active {
+		t.Fatalf("findings view: %s %s %v %v err=%v", control, severity, expires, active, err)
+	}
+	if err := db.db.QueryRow(`SELECT control FROM vimes_findings WHERE organization = $1 AND repository = 'o/a'`, organization).Scan(&control); err != nil ||
+		control != "default-branch-protected" {
+		t.Fatalf("pre-baseline reports must map onto default-branch-protected: %q err=%v", control, err)
 	}
 	executeDashboardQueries(t, db, organization, "overview", "compliance", "actions", "health")
 }

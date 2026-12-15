@@ -10,4 +10,5 @@ SELECT format('REVOKE TEMPORARY ON DATABASE %I FROM PUBLIC', current_database())
 GRANT USAGE ON SCHEMA public TO vimes_grafana;
 GRANT SELECT ON public.vimes_inventory_history, public.vimes_repository_history,
   public.vimes_collection_health, public.vimes_endpoint_coverage, public.vimes_compliance,
-  public.vimes_runners, public.vimes_runner_groups, public.vimes_actions_jobs TO vimes_grafana;
+  public.vimes_runners, public.vimes_runner_groups, public.vimes_actions_jobs,
+  public.vimes_findings, public.vimes_controls TO vimes_grafana;

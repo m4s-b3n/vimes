@@ -125,7 +125,7 @@
     },
     {
       "type": "gauge",
-      "title": "Branches protected",
+      "title": "Controls passing",
       "datasource": {
         "type": "postgres",
         "uid": "vimes-postgres"
@@ -145,11 +145,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE status = 'pass') / NULLIF(count(*) FILTER (WHERE status IN ('pass', 'fail', 'unknown')), 0) AS value\nFROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE status = 'pass') / NULLIF(count(*) FILTER (WHERE status IN ('pass', 'fail', 'unknown', 'error')), 0) AS value\nFROM vimes_findings WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
           "refId": "A"
         }
       ],
-      "description": "Share of active repositories whose default branch is confirmed protected. Unknown evidence counts against confirmation but is not a violation; archived repositories are excluded.",
+      "description": "Share of applicable repository \u00d7 control findings that pass. Unknown counts against confirmation but is not a violation; excepted and not-applicable findings are excluded.",
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
@@ -201,7 +201,7 @@
     },
     {
       "type": "stat",
-      "title": "Unprotected",
+      "title": "Failing findings",
       "datasource": {
         "type": "postgres",
         "uid": "vimes-postgres"
@@ -221,11 +221,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) AS value FROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'fail'",
+          "rawSql": "SELECT count(*) AS value FROM vimes_findings WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'fail'",
           "refId": "A"
         }
       ],
-      "description": "Repositories with a confirmed unprotected default branch.",
+      "description": "Repository \u00d7 control findings where the evidence confirms the control is not met.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -275,7 +275,7 @@
     },
     {
       "type": "stat",
-      "title": "Unknown",
+      "title": "Unprotected",
       "datasource": {
         "type": "postgres",
         "uid": "vimes-postgres"
@@ -295,11 +295,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) AS value FROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'unknown'",
+          "rawSql": "SELECT count(*) AS value FROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'fail'",
           "refId": "A"
         }
       ],
-      "description": "Repositories Vimes could not evaluate: missing permission, rate limit, or API error. Not a violation.",
+      "description": "Repositories with a confirmed unprotected default branch.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -314,7 +314,7 @@
                 "value": null
               },
               {
-                "color": "orange",
+                "color": "red",
                 "value": 1
               }
             ]
@@ -709,7 +709,7 @@
     },
     {
       "type": "timeseries",
-      "title": "Protection trend",
+      "title": "Compliance trend",
       "datasource": {
         "type": "postgres",
         "uid": "vimes-postgres"
@@ -729,11 +729,11 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT observed_at AS time,\n  100.0 * count(*) FILTER (WHERE status = 'pass') / NULLIF(count(*) FILTER (WHERE status IN ('pass', 'fail', 'unknown')), 0) AS \"Confirmed protected\"\nFROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id IN (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') AND $__timeFilter(finished_at))\nGROUP BY observed_at ORDER BY time",
+          "rawSql": "SELECT observed_at AS time,\n  100.0 * count(*) FILTER (WHERE status = 'pass') / NULLIF(count(*) FILTER (WHERE status IN ('pass', 'fail', 'unknown', 'error')), 0) AS \"Controls passing\",\n  100.0 * count(*) FILTER (WHERE status = 'pass' AND control = 'default-branch-protected') / NULLIF(count(*) FILTER (WHERE status IN ('pass', 'fail', 'unknown', 'error') AND control = 'default-branch-protected'), 0) AS \"Branches protected\"\nFROM vimes_findings WHERE organization = ${organization:sqlstring} AND observation_id IN (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') AND $__timeFilter(finished_at))\nGROUP BY observed_at ORDER BY time",
           "refId": "A"
         }
       ],
-      "description": "Share of active repositories whose default branch is confirmed protected. Unknown evidence counts against confirmation but is not a violation; archived repositories are excluded.",
+      "description": "Share of applicable repository \u00d7 control findings that pass. Unknown counts against confirmation but is not a violation; excepted and not-applicable findings are excluded.",
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
@@ -760,7 +760,22 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Confirmed protected"
+              "options": "Controls passing"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Branches protected"
             },
             "properties": [
               {

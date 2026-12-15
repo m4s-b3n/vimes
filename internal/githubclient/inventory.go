@@ -13,6 +13,7 @@ type Repository struct {
 	Name          string  `json:"name"`
 	FullName      string  `json:"full_name"`
 	Private       bool    `json:"private"`
+	Visibility    string  `json:"visibility,omitempty"`
 	Archived      bool    `json:"archived"`
 	DefaultBranch *string `json:"default_branch"`
 }
@@ -55,6 +56,7 @@ func listInstalledRepositories(ctx context.Context, lister installationRepositor
 				Name:          repository.GetName(),
 				FullName:      repository.GetFullName(),
 				Private:       repository.GetPrivate(),
+				Visibility:    visibility(repository),
 				Archived:      repository.GetArchived(),
 				DefaultBranch: repository.DefaultBranch,
 			})
@@ -68,4 +70,15 @@ func listInstalledRepositories(ctx context.Context, lister installationRepositor
 		}
 		options.Page = response.NextPage
 	}
+}
+
+// visibility falls back to the private flag when GitHub omits the field.
+func visibility(repository *github.Repository) string {
+	if value := repository.GetVisibility(); value != "" {
+		return value
+	}
+	if repository.GetPrivate() {
+		return "private"
+	}
+	return "public"
 }

@@ -28,7 +28,14 @@ const (
 	EvidenceNotApplicable   EvidenceStatus = "not_applicable"
 	EvidenceRequestError    EvidenceStatus = "request_error"
 	EvidenceBudgetExhausted EvidenceStatus = "request_budget_exhausted"
+	// EvidenceAbsent means GitHub confirmed the resource does not exist, as
+	// opposed to a 404 that may hide it from the caller.
+	EvidenceAbsent EvidenceStatus = "absent"
 )
+
+// branchNotProtected is the 404 message GitHub returns when a readable branch
+// has no legacy protection; a hidden branch returns "Not Found" instead.
+const branchNotProtected = "Branch not protected"
 
 const (
 	workflowRunPageSize = 20
@@ -241,7 +248,7 @@ func (c *Client) collectRepository(ctx context.Context, repository Repository) R
 	}
 	branch := url.PathEscape(*repository.DefaultBranch)
 	result.EffectiveBranchRules = c.fetchList(ctx, repoPath+"/rules/branches/"+branch, "", 0)
-	result.LegacyBranchProtection = c.fetchObject(ctx, repoPath+"/branches/"+branch+"/protection")
+	result.LegacyBranchProtection = c.fetchObjectOrAbsent(ctx, repoPath+"/branches/"+branch+"/protection", branchNotProtected)
 	return result
 }
 
@@ -363,6 +370,10 @@ func (c *Client) collectWorkflowJobs(ctx context.Context, repoPath string, evide
 func (c *Client) fetchObject(ctx context.Context, endpoint string) Evidence {
 	var body json.RawMessage
 	response, err := c.getJSON(ctx, endpoint, &body)
+	return objectEvidence(endpoint, body, response, err)
+}
+
+func objectEvidence(endpoint string, body json.RawMessage, response *github.Response, err error) Evidence {
 	evidence := Evidence{Endpoint: endpoint, Pages: 1}
 	if err != nil {
 		return evidenceFailure(evidence, response, err)
@@ -376,6 +387,20 @@ func (c *Client) fetchObject(ctx context.Context, endpoint string) Evidence {
 	recordResponse(&evidence, response)
 	evidence.Data = body
 	return evidence
+}
+
+// fetchObjectOrAbsent records a 404 carrying absentMessage as confirmed absence.
+func (c *Client) fetchObjectOrAbsent(ctx context.Context, endpoint, absentMessage string) Evidence {
+	var body json.RawMessage
+	response, err := c.getJSON(ctx, endpoint, &body)
+	var apiError *github.ErrorResponse
+	if err != nil && errors.As(err, &apiError) && apiError.Response != nil &&
+		apiError.Response.StatusCode == http.StatusNotFound && apiError.Message == absentMessage {
+		evidence := Evidence{Endpoint: endpoint, Pages: 1, Status: EvidenceAbsent, Complete: true, ObservedAt: time.Now().UTC()}
+		recordResponse(&evidence, response)
+		return evidence
+	}
+	return objectEvidence(endpoint, body, response, err)
 }
 
 func (c *Client) getJSON(ctx context.Context, endpoint string, target any) (*github.Response, error) {
@@ -547,5 +572,6 @@ func (s Snapshot) isComplete() bool {
 }
 
 func evidenceComplete(evidence Evidence) bool {
-	return evidence.Status == EvidenceNotApplicable || evidence.Status == EvidenceAvailable && evidence.Complete
+	return evidence.Status == EvidenceNotApplicable || evidence.Status == EvidenceAbsent ||
+		evidence.Status == EvidenceAvailable && evidence.Complete
 }

@@ -1371,11 +1371,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT scope, source, status, count(*) AS samples FROM vimes_endpoint_coverage\nWHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status <> 'available'\n  AND source IN ('runners', 'runner groups', 'group runners', 'group selected repositories', 'workflow runs', 'workflow jobs', 'Actions settings')\nGROUP BY scope, source, status ORDER BY source, scope, status",
+          "rawSql": "SELECT scope, source, status, count(*) AS samples FROM vimes_endpoint_coverage\nWHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status NOT IN ('available', 'absent')\n  AND source IN ('runners', 'runner groups', 'group runners', 'group selected repositories', 'workflow runs', 'workflow jobs', 'Actions settings')\nGROUP BY scope, source, status ORDER BY source, scope, status",
           "refId": "A"
         }
       ],
-      "description": "Sources Vimes could not fully read. Red usually means a missing GitHub App permission or plan limit. Orange is retried or ambiguous: GitHub returns 404 both for absent legacy protection and for hidden resources. Blue is a bounded sample by design.",
+      "description": "Sources Vimes could not fully read. Red usually means a missing GitHub App permission or plan limit. Orange is retried or ambiguous: a plain 404 can mean absent or hidden. Blue is a bounded sample by design.",
       "fieldConfig": {
         "defaults": {
           "custom": {
