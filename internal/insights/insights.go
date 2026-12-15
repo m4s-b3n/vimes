@@ -17,12 +17,18 @@ import (
 var baseline string
 
 type Report struct {
-	Requests     int          `json:"requests,omitempty"`
-	Repositories []Repository `json:"repositories,omitempty"`
-	Runners      []Runner     `json:"runners,omitempty"`
-	Groups       []Group      `json:"groups,omitempty"`
-	Jobs         []Job        `json:"jobs,omitempty"`
-	Coverage     []Coverage   `json:"coverage,omitempty"`
+	ConfigDigest    string       `json:"config_digest,omitempty"`
+	Requests        int          `json:"requests,omitempty"`
+	ConditionalHits int          `json:"conditional_hits,omitempty"`
+	CarriedForward  int          `json:"carried_forward,omitempty"`
+	MaxRSSBytes     int64        `json:"max_rss_bytes,omitempty"`
+	CPUSeconds      float64      `json:"cpu_seconds,omitempty"`
+	DatabaseBytes   int64        `json:"database_bytes,omitempty"`
+	Repositories    []Repository `json:"repositories,omitempty"`
+	Runners         []Runner     `json:"runners,omitempty"`
+	Groups          []Group      `json:"groups,omitempty"`
+	Jobs            []Job        `json:"jobs,omitempty"`
+	Coverage        []Coverage   `json:"coverage,omitempty"`
 }
 
 type Repository struct {
@@ -32,6 +38,8 @@ type Repository struct {
 	ActiveRules     *int          `json:"active_rules"`
 	VisibleRulesets *int          `json:"visible_rulesets"`
 	ActionsEnabled  *bool         `json:"actions_enabled"`
+	ObservedAt      time.Time     `json:"observed_at"`
+	CarriedForward  bool          `json:"carried_forward,omitempty"`
 }
 
 type Runner struct {
@@ -132,6 +140,7 @@ func Build(ctx context.Context, snapshot githubclient.Snapshot) (Report, error) 
 			Name: name, Branch: repo.Repository.DefaultBranch, Result: result,
 			ActiveRules: flags.ActiveRules, VisibleRulesets: count(repo.Rulesets),
 			ActionsEnabled: evidenceData[struct{ Enabled *bool }](repo.ActionsPermissions).Enabled,
+			ObservedAt:     snapshot.ObservedAt,
 		})
 		report.addEvidence(name, "repository rulesets", repo.Rulesets)
 		report.addEvidence(name, "active branch rules", repo.EffectiveBranchRules)
@@ -155,6 +164,53 @@ func Build(ctx context.Context, snapshot githubclient.Snapshot) (Report, error) 
 		}
 	}
 	return report, nil
+}
+
+// CarryForward replaces findings for deferred repositories with their most
+// recent published result, keeping its original observation time.
+func (r *Report) CarryForward(previous Report, deferred map[string]bool) {
+	earlier := map[string]Repository{}
+	for _, repository := range previous.Repositories {
+		earlier[repository.Name] = repository
+	}
+	carried := map[string]bool{}
+	for i, repository := range r.Repositories {
+		old, ok := earlier[repository.Name]
+		if !deferred[repository.Name] || !ok || old.ObservedAt.IsZero() {
+			continue
+		}
+		old.CarriedForward = true
+		r.Repositories[i] = old
+		carried[repository.Name] = true
+		r.Coverage = append(r.Coverage, Coverage{Scope: repository.Name, Source: "earlier collection", Status: "carried_forward"})
+	}
+	if len(carried) == 0 {
+		return
+	}
+	jobs := r.Jobs[:0]
+	for _, job := range r.Jobs {
+		if !carried[job.Repository] {
+			jobs = append(jobs, job)
+		}
+	}
+	for _, job := range previous.Jobs {
+		if carried[job.Repository] {
+			jobs = append(jobs, job)
+		}
+	}
+	r.Jobs = jobs
+	r.CarriedForward = len(carried)
+}
+
+// LastCollected maps repositories to the time their published finding was observed.
+func (r Report) LastCollected() map[string]time.Time {
+	result := make(map[string]time.Time, len(r.Repositories))
+	for _, repository := range r.Repositories {
+		if !repository.ObservedAt.IsZero() {
+			result[repository.Name] = repository.ObservedAt
+		}
+	}
+	return result
 }
 
 func (r *Report) addRunners(scope string, e githubclient.Evidence) {

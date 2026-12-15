@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/m4s-b3n/vimes/schemas/configuration.v1alpha1.schema.json",
+  "title": "Vimes configuration",
+  "description": "Validated offline by `vimes validate --config FILE`. Secrets are referenced by absolute file paths, never embedded.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "github", "storage"],
+  "properties": {
+    "apiVersion": {"const": "vimes.dev/v1alpha1"},
+    "kind": {"const": "Configuration"},
+    "github": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["organization", "app"],
+      "properties": {
+        "organization": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"},
+        "app": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "privateKeyFile"],
+          "properties": {
+            "id": {"type": "integer", "minimum": 1},
+            "privateKeyFile": {"$ref": "#/$defs/secretFile"}
+          }
+        }
+      }
+    },
+    "collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requestBudget": {"type": "integer", "minimum": 1, "maximum": 2000, "default": 400},
+        "timeout": {"$ref": "#/$defs/duration", "default": "3m", "description": "30s to 30m"},
+        "readBranchMetadata": {"type": "boolean", "default": false, "description": "Requires Contents: read; confirms unprotected branches."},
+        "conditionalRequests": {"type": "boolean", "default": true, "description": "Reuse ETags; 304 responses do not count against the GitHub primary rate limit."}
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["databaseURLFile"],
+      "properties": {
+        "databaseURLFile": {"$ref": "#/$defs/secretFile"},
+        "retention": {"$ref": "#/$defs/duration", "default": "720h", "description": "1h to 8784h"}
+      }
+    }
+  },
+  "$defs": {
+    "secretFile": {"type": "string", "pattern": "^/", "description": "Absolute path of a mounted secret file."},
+    "duration": {"type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$"}
+  }
+}

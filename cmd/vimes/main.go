@@ -9,10 +9,12 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/m4s-b3n/vimes/internal/config"
 	"github.com/m4s-b3n/vimes/internal/githubclient"
 	"github.com/m4s-b3n/vimes/internal/insights"
 	"github.com/m4s-b3n/vimes/internal/storage"
@@ -38,13 +40,20 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv func(string) (string, bool)) (runErr error) {
-	if len(args) == 0 || (args[0] != "inventory" && args[0] != "snapshot" && args[0] != "migrate" && args[0] != "collect") {
-		return errors.New("usage: vimes {inventory|snapshot|migrate|collect} [--org ORGANIZATION] [--app-id ID] [--key-file PATH] [--database-url-file PATH]")
+	if len(args) == 0 || !slices.Contains([]string{"inventory", "snapshot", "migrate", "collect", "validate"}, args[0]) {
+		return errors.New("usage: vimes {validate|migrate|collect} --config FILE | vimes {inventory|snapshot} [--org ORGANIZATION] [--app-id ID] [--key-file PATH] [--database-url-file PATH]")
 	}
 	command := args[0]
+	if command == "validate" || command == "collect" {
+		return runWithConfig(ctx, command, args[1:], out, errOut)
+	}
 
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(errOut)
+	var configPath string
+	if command == "migrate" {
+		flags.StringVar(&configPath, "config", "", "Vimes configuration file; alternative to --database-url-file")
+	}
 	organization := flags.String("org", envValue(lookupEnv, "GITHUB_ORGANIZATION"), "GitHub organization")
 	appIDValue := flags.String("app-id", envValue(lookupEnv, "GITHUB_APP_ID"), "GitHub App ID")
 	privateKeyPath := flags.String("key-file", envValue(lookupEnv, "GITHUB_APP_KEY_PATH"), "GitHub App private-key file")
@@ -54,23 +63,14 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 	}
 	databaseURLPath := flags.String("database-url-file", databaseURLDefault, "PostgreSQL connection URL file")
 	var retentionValue string
-	if command == "inventory" || command == "collect" {
+	if command == "inventory" {
 		flags.StringVar(&retentionValue, "retention", defaultObservationRetention.String(), "inventory retention duration (default 720h)")
-	}
-	var readBranch bool
-	var requestBudget int
-	if command == "collect" {
-		flags.BoolVar(&readBranch, "read-branch-metadata", false, "use Contents: read to confirm an unprotected branch")
-		flags.IntVar(&requestBudget, "request-budget", 400, "maximum GitHub requests per collection")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected positional arguments: %v", flags.Args())
-	}
-	if command == "collect" && (requestBudget < 1 || requestBudget > 2000) {
-		return errors.New("request budget must be between 1 and 2000")
 	}
 	retentionSet := false
 	flags.Visit(func(parsedFlag *flag.Flag) {
@@ -79,42 +79,33 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 		}
 	})
 	if command == "migrate" {
-		databaseURL, err := readDatabaseURL(*databaseURLPath)
-		if err != nil {
-			return err
-		}
-		db, err := storage.Open(ctx, databaseURL)
-		if err != nil {
-			return err
-		}
-		defer func() {
-			if closeErr := db.Close(); closeErr != nil {
-				runErr = errors.Join(runErr, fmt.Errorf("close PostgreSQL connection: %w", closeErr))
+		if configPath != "" {
+			bundle, err := loadConfig(configPath)
+			if err != nil {
+				return err
 			}
-		}()
+			*databaseURLPath = bundle.Storage.DatabaseURLFile
+		}
+		db, err := openDatabase(ctx, *databaseURLPath)
+		if err != nil {
+			return err
+		}
+		defer closeDatabase(db, &runErr)
 		return storage.Migrate(ctx, db)
 	}
 	var db *storage.Database
 	retention := defaultObservationRetention
-	if (*databaseURLPath != "" && command == "inventory") || command == "collect" {
+	if *databaseURLPath != "" && command == "inventory" {
 		var err error
 		retention, err = time.ParseDuration(retentionValue)
 		if err != nil || retention <= 0 {
 			return errors.New("inventory retention must be a positive Go duration, for example 720h")
 		}
-		databaseURL, err := readDatabaseURL(*databaseURLPath)
+		db, err = openDatabase(ctx, *databaseURLPath)
 		if err != nil {
 			return err
 		}
-		db, err = storage.Open(ctx, databaseURL)
-		if err != nil {
-			return err
-		}
-		defer func() {
-			if closeErr := db.Close(); closeErr != nil {
-				runErr = errors.Join(runErr, fmt.Errorf("close PostgreSQL connection: %w", closeErr))
-			}
-		}()
+		defer closeDatabase(db, &runErr)
 	} else if command == "snapshot" && *databaseURLPath != "" {
 		return errors.New("--database-url-file is supported only by inventory and migrate")
 	} else if retentionSet {
@@ -131,17 +122,11 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 		return errors.New("a positive GitHub App ID is required; set GITHUB_APP_ID or pass --app-id")
 	}
 
-	config := githubclient.Config{
-		RequestBudget:      requestBudget,
-		AppID:              appID,
-		Organization:       *organization,
-		PrivateKeyPath:     *privateKeyPath,
-		ReadBranchMetadata: readBranch,
-	}
-	if command == "collect" {
-		return collect(ctx, db, config, retention, out)
-	}
-	client, err := githubclient.New(ctx, config)
+	client, err := githubclient.New(ctx, githubclient.Config{
+		AppID:          appID,
+		Organization:   *organization,
+		PrivateKeyPath: *privateKeyPath,
+	})
 	if err != nil {
 		return err
 	}
@@ -180,44 +165,135 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 	return errors.Join(collectionErr, persistenceErr)
 }
 
-func collect(ctx context.Context, db *storage.Database, config githubclient.Config, retention time.Duration, out io.Writer) (runErr error) {
+// runWithConfig handles commands whose only input is the configuration bundle,
+// so flags and environment variables cannot silently override it.
+func runWithConfig(ctx context.Context, command string, args []string, out, errOut io.Writer) (runErr error) {
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
+	flags.SetOutput(errOut)
+	configPath := flags.String("config", "", "Vimes configuration file")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 || *configPath == "" {
+		return fmt.Errorf("usage: vimes %s --config FILE", command)
+	}
+	bundle, err := loadConfig(*configPath)
+	if command == "validate" {
+		result := struct {
+			Valid  bool                `json:"valid"`
+			Digest string              `json:"digest,omitempty"`
+			Errors []config.FieldError `json:"errors,omitempty"`
+			Error  string              `json:"error,omitempty"`
+		}{Valid: err == nil}
+		var validation *config.ValidationError
+		switch {
+		case err == nil:
+			result.Digest = bundle.Digest()
+		case errors.As(err, &validation):
+			result.Errors = validation.Errors
+		default:
+			result.Error = err.Error()
+		}
+		if encodeErr := json.NewEncoder(out).Encode(result); encodeErr != nil {
+			return errors.Join(err, encodeErr)
+		}
+		return err
+	}
+	if err != nil {
+		return err
+	}
+	db, err := openDatabase(ctx, bundle.Storage.DatabaseURLFile)
+	if err != nil {
+		return err
+	}
+	defer closeDatabase(db, &runErr)
+	return collect(ctx, db, bundle, out)
+}
+
+func collect(ctx context.Context, db *storage.Database, bundle config.Configuration, out io.Writer) (runErr error) {
 	logger := slog.New(slog.NewJSONHandler(out, nil))
-	id, err := db.StartInsights(ctx, config.Organization, retention)
+	organization := bundle.GitHub.Organization
+	retention := bundle.Storage.Retention.Duration
+	previous, _, err := db.LatestPublishedReport(ctx, organization)
+	if err != nil {
+		return err
+	}
+	var cache *githubclient.ResponseCache
+	if *bundle.Collection.ConditionalRequests {
+		entries, err := db.LoadResponseCache(ctx, organization, retention)
+		if err != nil {
+			return err
+		}
+		cache = githubclient.NewResponseCache(entries)
+	}
+	id, err := db.StartInsights(ctx, organization, retention)
 	if err != nil {
 		return err
 	}
 	state := "failed"
-	var report insights.Report
+	report := insights.Report{ConfigDigest: bundle.Digest()}
+	var client *githubclient.Client
 	defer func() {
 		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
+		if client != nil {
+			report.Requests = client.RequestsUsed()
+		}
+		if cache != nil {
+			report.ConditionalHits = cache.Hits()
+			if err := db.SaveResponseCache(finishCtx, organization, cache, retention); err != nil {
+				runErr = errors.Join(runErr, err)
+			}
+		}
+		report.MaxRSSBytes, report.CPUSeconds = resourceUsage()
+		if size, err := db.DatabaseBytes(finishCtx); err == nil {
+			report.DatabaseBytes = size
+		}
 		if err := db.FinishInsights(finishCtx, id, state, report); err != nil {
 			runErr = errors.Join(runErr, err)
 			state = "failed"
 		}
-		logger.Info("collection finished", "observation_id", id, "state", state, "repositories", len(report.Repositories), "jobs", len(report.Jobs))
+		logger.Info("collection finished", "observation_id", id, "state", state,
+			"repositories", len(report.Repositories), "jobs", len(report.Jobs), "requests", report.Requests,
+			"conditional_hits", report.ConditionalHits, "carried_forward", report.CarriedForward,
+			"config_digest", report.ConfigDigest)
 	}()
-	sweep, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	sweep, cancel := context.WithTimeout(ctx, bundle.Collection.Timeout.Duration)
 	defer cancel()
-	client, err := githubclient.New(sweep, config)
+	client, err = githubclient.New(sweep, githubclient.Config{
+		RequestBudget:      bundle.Collection.RequestBudget,
+		ReadBranchMetadata: bundle.Collection.ReadBranchMetadata,
+		AppID:              bundle.GitHub.App.ID,
+		Organization:       organization,
+		PrivateKeyPath:     bundle.GitHub.App.PrivateKeyFile,
+		Cache:              cache,
+	})
 	if err != nil {
 		return err
 	}
 	defer client.Close()
-	snapshot, err := client.CollectInsights(sweep, config.ReadBranchMetadata)
+	snapshot, err := client.CollectInsights(sweep, bundle.Collection.ReadBranchMetadata, previous.LastCollected())
 	if err != nil {
 		return err
 	}
-	report, err = insights.Build(ctx, snapshot)
-	report.Requests = client.RequestsUsed()
+	built, err := insights.Build(ctx, snapshot)
 	if err != nil {
 		return err
 	}
+	built.ConfigDigest = report.ConfigDigest
+	deferred := map[string]bool{}
+	for _, repository := range snapshot.RepositorySnapshots {
+		if repository.Deferred() {
+			deferred[repository.Repository.FullName] = true
+		}
+	}
+	built.CarryForward(previous, deferred)
+	report = built
 	inventory := githubclient.Inventory{Complete: snapshot.Repositories.Complete, Pages: snapshot.Repositories.Pages}
 	if err := json.Unmarshal(snapshot.Repositories.Data, &inventory.Repositories); err != nil {
 		return fmt.Errorf("decode collected inventory: %w", err)
 	}
-	if err := db.SaveInventory(ctx, config.Organization, snapshot.ObservedAt, inventory, retention); err != nil {
+	if err := db.SaveInventory(ctx, organization, snapshot.ObservedAt, inventory, retention); err != nil {
 		return err
 	}
 	if !inventory.Complete {
@@ -228,6 +304,29 @@ func collect(ctx context.Context, db *storage.Database, config githubclient.Conf
 		state = "complete"
 	}
 	return nil
+}
+
+func loadConfig(path string) (config.Configuration, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return config.Configuration{}, fmt.Errorf("open configuration: %w", err)
+	}
+	defer file.Close()
+	return config.Load(file)
+}
+
+func openDatabase(ctx context.Context, path string) (*storage.Database, error) {
+	databaseURL, err := readDatabaseURL(path)
+	if err != nil {
+		return nil, err
+	}
+	return storage.Open(ctx, databaseURL)
+}
+
+func closeDatabase(db *storage.Database, runErr *error) {
+	if err := db.Close(); err != nil {
+		*runErr = errors.Join(*runErr, fmt.Errorf("close PostgreSQL connection: %w", err))
+	}
 }
 
 func envValue(lookupEnv func(string) (string, bool), name string) string {

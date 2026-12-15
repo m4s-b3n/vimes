@@ -21,6 +21,8 @@ type Config struct {
 	AppID              int64
 	Organization       string
 	PrivateKeyPath     string
+	// Cache enables conditional requests when set.
+	Cache *ResponseCache
 }
 
 type Client struct {
@@ -96,7 +98,12 @@ func New(ctx context.Context, config Config) (*Client, error) {
 	if config.ReadBranchMetadata {
 		installationTransport.InstallationTokenOptions.Permissions.Contents = stringPointer("read")
 	}
-	installHTTP := &http.Client{Transport: installationTransport, Timeout: requestTimeout}
+	var installRoundTripper http.RoundTripper = installationTransport
+	if config.Cache != nil {
+		// Above the auth layer so validators are sent with the installation token.
+		installRoundTripper = config.Cache.Transport(installationTransport)
+	}
+	installHTTP := &http.Client{Transport: installRoundTripper, Timeout: requestTimeout}
 	installationTransport.Client = tokenHTTP
 
 	api, err := github.NewClient(github.WithHTTPClient(installHTTP))

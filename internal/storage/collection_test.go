@@ -1,0 +1,102 @@
+package storage
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/m4s-b3n/vimes/internal/githubclient"
+	"github.com/m4s-b3n/vimes/internal/insights"
+	"github.com/m4s-b3n/vimes/internal/policy"
+)
+
+func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
+	urlPath := os.Getenv("VIMES_TEST_DATABASE_URL_FILE")
+	if urlPath == "" {
+		t.Skip("set VIMES_TEST_DATABASE_URL_FILE to a dedicated PostgreSQL test database")
+	}
+	databaseURL, err := os.ReadFile(filepath.Clean(urlPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	db, err := Open(ctx, strings.TrimSpace(string(databaseURL)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	organization := "vimes-collection-test-" + time.Now().UTC().Format("20060102150405.000000000")
+	t.Cleanup(func() {
+		db.db.Exec(`DELETE FROM insight_observations WHERE organization = $1`, organization)
+		db.db.Exec(`DELETE FROM github_response_cache WHERE organization = $1`, organization)
+		db.Close()
+	})
+	if err := Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("If-None-Match") == `"v1"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("ETag", `"v1"`)
+		w.Write([]byte(`{"ok":true}`))
+	}))
+	defer server.Close()
+	fetch := func(cache *githubclient.ResponseCache) {
+		t.Helper()
+		response, err := (&http.Client{Transport: cache.Transport(http.DefaultTransport)}).Get(server.URL + "/x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if err := db.SaveResponseCache(ctx, organization, cache, time.Hour); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fetch(githubclient.NewResponseCache(nil))
+	entries, err := db.LoadResponseCache(ctx, organization, time.Hour)
+	if err != nil || string(entries[server.URL+"/x"].Body) != `{"ok":true}` {
+		t.Fatalf("cache not stored: %v %v", entries, err)
+	}
+	revalidated := githubclient.NewResponseCache(entries)
+	fetch(revalidated)
+	if revalidated.Hits() != 1 {
+		t.Fatalf("want one conditional hit, got %d", revalidated.Hits())
+	}
+	if _, found, err := db.LatestPublishedReport(ctx, organization); err != nil || found {
+		t.Fatalf("empty organization: found=%v err=%v", found, err)
+	}
+
+	failed, err := db.StartInsights(ctx, organization, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	published, err := db.StartInsights(ctx, organization, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	observed := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	report := insights.Report{Repositories: []insights.Repository{{Name: "o/a", Result: policy.Result{Status: "pass"}, ObservedAt: observed}}}
+	if err := db.FinishInsights(ctx, published, "partial", report); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.FinishInsights(ctx, failed, "failed", insights.Report{}); err != nil {
+		t.Fatal(err)
+	}
+	latest, found, err := db.LatestPublishedReport(ctx, organization)
+	if err != nil || !found || !latest.LastCollected()["o/a"].Equal(observed) {
+		t.Fatalf("published report not returned: %+v found=%v err=%v", latest, found, err)
+	}
+	var carried bool
+	var evidenceAt time.Time
+	if err := db.db.QueryRow(`SELECT carried_forward, evidence_observed_at FROM vimes_compliance WHERE organization = $1`, organization).Scan(&carried, &evidenceAt); err != nil ||
+		carried || !evidenceAt.Equal(observed) {
+		t.Fatalf("compliance view: carried=%v at=%v err=%v", carried, evidenceAt, err)
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -93,15 +94,18 @@ type Snapshot struct {
 }
 
 func (c *Client) CollectSnapshot(ctx context.Context) (Snapshot, error) {
-	return c.collectSnapshot(ctx, false)
+	return c.collectSnapshot(ctx, false, nil)
 }
 
-func (c *Client) CollectInsights(ctx context.Context, readBranchMetadata bool) (Snapshot, error) {
-	return c.collectSnapshot(ctx, readBranchMetadata)
+// CollectInsights visits repositories in ascending order of their last complete
+// collection so a budget-limited run resumes with the stalest repositories.
+func (c *Client) CollectInsights(ctx context.Context, readBranchMetadata bool, lastCollected map[string]time.Time) (Snapshot, error) {
+	return c.collectSnapshot(ctx, readBranchMetadata, lastCollected)
 }
 
-func (c *Client) collectSnapshot(ctx context.Context, readBranchMetadata bool) (Snapshot, error) {
+func (c *Client) collectSnapshot(ctx context.Context, readBranchMetadata bool, lastCollected map[string]time.Time) (Snapshot, error) {
 	inventory, inventoryErr := c.ListInstalledRepositories(ctx)
+	PrioritizeStalest(inventory.Repositories, lastCollected)
 	repositoryData, err := json.Marshal(inventory.Repositories)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("encode repository inventory: %w", err)
@@ -146,6 +150,59 @@ func (c *Client) collectSnapshot(ctx context.Context, readBranchMetadata bool) (
 	snapshot.ObservedAt = time.Now().UTC()
 	snapshot.CollectionComplete = snapshot.isComplete()
 	return snapshot, nil
+}
+
+// PrioritizeStalest orders never-collected repositories first, then oldest.
+func PrioritizeStalest(repositories []Repository, lastCollected map[string]time.Time) {
+	if len(lastCollected) == 0 {
+		return
+	}
+	sort.SliceStable(repositories, func(i, j int) bool {
+		left, leftSeen := lastCollected[repositories[i].FullName]
+		right, rightSeen := lastCollected[repositories[j].FullName]
+		if leftSeen != rightSeen {
+			return !leftSeen
+		}
+		return left.Before(right)
+	})
+}
+
+// RepositoryComplete reports whether every repository-level source was fully read.
+func (r RepositorySnapshot) RepositoryComplete() bool {
+	if !evidenceComplete(r.Runners) || !evidenceComplete(r.Rulesets) ||
+		!evidenceComplete(r.EffectiveBranchRules) || !evidenceComplete(r.LegacyBranchProtection) ||
+		!evidenceComplete(r.ActionsPermissions) || !evidenceComplete(r.WorkflowRuns) {
+		return false
+	}
+	for _, jobs := range r.WorkflowJobs {
+		if !evidenceComplete(jobs.Jobs) {
+			return false
+		}
+	}
+	return true
+}
+
+// Deferred reports whether a repository was only skipped for budget, rate-limit,
+// or transient reasons, so earlier findings may be carried forward.
+func (r RepositorySnapshot) Deferred() bool {
+	if r.RepositoryComplete() {
+		return false
+	}
+	evidences := []Evidence{r.Runners, r.Rulesets, r.EffectiveBranchRules, r.LegacyBranchProtection, r.ActionsPermissions, r.WorkflowRuns}
+	for _, jobs := range r.WorkflowJobs {
+		evidences = append(evidences, jobs.Jobs)
+	}
+	for _, evidence := range evidences {
+		if evidenceComplete(evidence) {
+			continue
+		}
+		switch evidence.Status {
+		case EvidenceBudgetExhausted, EvidenceRateLimited, EvidenceTransientError:
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (c *Client) collectRepository(ctx context.Context, repository Repository) RepositorySnapshot {
@@ -482,15 +539,8 @@ func (s Snapshot) isComplete() bool {
 		}
 	}
 	for _, repository := range s.RepositorySnapshots {
-		if !evidenceComplete(repository.Runners) || !evidenceComplete(repository.Rulesets) ||
-			!evidenceComplete(repository.EffectiveBranchRules) || !evidenceComplete(repository.LegacyBranchProtection) ||
-			!evidenceComplete(repository.ActionsPermissions) || !evidenceComplete(repository.WorkflowRuns) {
+		if !repository.RepositoryComplete() {
 			return false
-		}
-		for _, jobs := range repository.WorkflowJobs {
-			if !evidenceComplete(jobs.Jobs) {
-				return false
-			}
 		}
 	}
 	return true

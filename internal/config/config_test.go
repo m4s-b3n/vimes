@@ -1,0 +1,127 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+const valid = `apiVersion: vimes.dev/v1alpha1
+kind: Configuration
+github:
+  organization: my-org
+  app: {id: 1, privateKeyFile: /secrets/key.pem}
+storage:
+  databaseURLFile: /secrets/url
+`
+
+func TestLoadAppliesDefaultsAndStableDigest(t *testing.T) {
+	config, err := Load(strings.NewReader(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Collection.RequestBudget != 400 || config.Collection.Timeout.Duration != 3*time.Minute ||
+		!*config.Collection.ConditionalRequests || config.Storage.Retention.Duration != 720*time.Hour {
+		t.Fatalf("defaults not applied: %+v", config)
+	}
+	explicit, err := Load(strings.NewReader(valid + "  retention: 720h\ncollection: {requestBudget: 400, conditionalRequests: true}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Digest() != explicit.Digest() || !strings.HasPrefix(config.Digest(), "sha256:") {
+		t.Fatalf("equivalent bundles must share a digest: %s != %s", config.Digest(), explicit.Digest())
+	}
+}
+
+func TestLoadRejectsUnsafeOrAmbiguousBundles(t *testing.T) {
+	tests := map[string]string{
+		"unknown field":    valid + "extra: true\n",
+		"duplicate key":    valid + "kind: Configuration\n",
+		"two documents":    valid + "---\n" + valid,
+		"numeric duration": valid + "  retention: 720\n",
+		"inline secret":    strings.Replace(valid, "/secrets/url", "postgres://u:p@db/vimes", 1),
+		"relative path":    strings.Replace(valid, "/secrets/key.pem", "key.pem", 1),
+		"bad budget":       valid + "collection: {requestBudget: 5000}\n",
+		"wrong version":    strings.Replace(valid, "v1alpha1", "v1", 1),
+		"empty":            "",
+	}
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Load(strings.NewReader(input)); err == nil {
+				t.Fatal("expected an error")
+			}
+		})
+	}
+}
+
+func TestValidationReportsEveryField(t *testing.T) {
+	_, err := Load(strings.NewReader("apiVersion: x\nkind: y\n"))
+	var validation *ValidationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("want ValidationError, got %v", err)
+	}
+	var fields []string
+	for _, problem := range validation.Errors {
+		fields = append(fields, problem.Field)
+	}
+	for _, want := range []string{"apiVersion", "kind", "github.organization", "github.app.id", "github.app.privateKeyFile", "storage.databaseURLFile"} {
+		if !slices.Contains(fields, want) {
+			t.Errorf("missing error for %s in %v", want, fields)
+		}
+	}
+}
+
+func TestExampleBundleIsValid(t *testing.T) {
+	file, err := os.Open("../../examples/configuration/vimes.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if _, err := Load(file); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSchemaMatchesGoTypes(t *testing.T) {
+	raw, err := os.ReadFile("../../schemas/configuration.v1alpha1.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema map[string]any
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		t.Fatal(err)
+	}
+	compare(t, "", schema, reflect.TypeOf(Configuration{}))
+}
+
+func compare(t *testing.T, path string, schema map[string]any, typ reflect.Type) {
+	t.Helper()
+	properties, _ := schema["properties"].(map[string]any)
+	if schema["additionalProperties"] != false {
+		t.Errorf("%s: schema must reject unknown fields", path)
+	}
+	var fields []string
+	for i := range typ.NumField() {
+		field := typ.Field(i)
+		name := field.Tag.Get("yaml")
+		fields = append(fields, name)
+		child, ok := properties[name].(map[string]any)
+		if !ok {
+			t.Errorf("%s.%s: missing from schema", path, name)
+			continue
+		}
+		if field.Type.Kind() == reflect.Struct && field.Type != reflect.TypeOf(Duration{}) {
+			compare(t, path+"."+name, child, field.Type)
+		}
+	}
+	for name := range properties {
+		if !slices.Contains(fields, name) {
+			t.Errorf("%s.%s: in schema but not accepted by Go", path, name)
+		}
+	}
+}
