@@ -100,6 +100,12 @@ Depends on milestone 1 evidence.
 - Put the organization in alert labels so notifications name it directly.
 - SDK telemetry and scrape/OTLP paths validated against one open backend, in
   bundled and external modes; exercise self-monitoring alert delivery.
+- Export aggregated findings (compliance counts per control and status, job
+  outcomes and durations) as OTel metrics using `vcs.*`/`cicd.*` semantic
+  conventions where they exist. Bounded labels only; PostgreSQL stays the
+  evidence store.
+- Optional `otelcol-contrib` example with the GitHub receiver for activity
+  metrics and Actions webhook traces, instead of writing that collection.
 - Focused CI checks, dependency updates, vulnerability/secret scanning, SBOM,
   signed image/provenance, release notes, and tested support matrix.
 

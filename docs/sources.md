@@ -64,7 +64,12 @@ permissions, support, licenses, and advisories at implementation time.
   release-candidate status at research time; not assumed stable.
 - [OTel GitHub receiver README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/githubreceiver/README.md)
   and [metadata](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/githubreceiver/metadata.yaml):
-  alpha metrics/traces, scraping and webhook tracing scope.
+  alpha metrics/traces, scraping and webhook tracing scope. Checked
+  2026-12-15: semconv 1.43.0; every metric is `development` stability; metrics
+  cover repository count, changes (pull requests), refs, and contributors;
+  webhook `workflow_run`/`workflow_job` events become traces. No rulesets,
+  branch protection, repository settings, runners, or runner groups. Scraper
+  auth is a static bearer token; codeowners are "seeking new".
 - [Prometheus naming and labels](https://prometheus.io/docs/practices/naming/):
   units and cardinality discipline; transport naming can differ from OTel.
 - [Grafana PostgreSQL datasource](https://grafana.com/docs/grafana/latest/datasources/postgres/configure/):
