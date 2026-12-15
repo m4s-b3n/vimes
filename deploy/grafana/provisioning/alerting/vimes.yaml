@@ -15,7 +15,7 @@ groups:
           product: vimes
           severity: warning
         annotations:
-          summary: No published Vimes collection in 75 minutes
+          summary: No published Vimes collection for {{ $labels.organization }} in 75 minutes
         data:
           - refId: A
             datasourceUid: vimes-postgres
@@ -23,10 +23,12 @@ groups:
             model:
               refId: A
               datasource: {type: postgres, uid: vimes-postgres}
-              format: time_series
+              # Table format turns the organization column into an alert label,
+              # so each organization is its own alert instance.
+              format: table
               rawQuery: true
               rawSql: |
-                SELECT now() AS time, organization AS metric,
+                SELECT organization,
                   COALESCE(extract(epoch FROM now() - max(finished_at)
                     FILTER (WHERE state IN ('complete', 'partial'))), 4501)::double precision AS value
                 FROM vimes_collection_health
@@ -37,10 +39,7 @@ groups:
             model:
               refId: B
               datasource: {type: __expr__, uid: __expr__}
-              type: classic_conditions
+              type: threshold
+              expression: A
               conditions:
-                - type: query
-                  evaluator: {type: gt, params: [4500]}
-                  operator: {type: and}
-                  query: {params: [A]}
-                  reducer: {type: last, params: []}
+                - evaluator: {type: gt, params: [4500]}

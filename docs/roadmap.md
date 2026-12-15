@@ -97,7 +97,8 @@ Depends on milestone 1 evidence.
 - Long-running collector (Deployment with an internal schedule) that keeps its
   installation token in memory, so conditional requests can save rate limit.
   Never persist tokens.
-- Put the organization in alert labels so notifications name it directly.
+- [x] Put the organization in alert labels so notifications name it directly
+  (one alert instance per organization; verified on k3d).
 - SDK telemetry and scrape/OTLP paths validated against one open backend, in
   bundled and external modes; exercise self-monitoring alert delivery.
 - Export aggregated findings (compliance counts per control and status, job
