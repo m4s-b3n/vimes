@@ -20,6 +20,8 @@
     "ghcr.io/devcontainers/features/terraform:1": {},
     "ghcr.io/rio/features/k3d:1": {},
     "ghcr.io/rjfmachado/devcontainer-features/cloud-native:1": {},
-    "ghcr.io/devcontainers/features/go:1": {}
+    "ghcr.io/devcontainers/features/go:1": {},
+    "ghcr.io/devcontainer-community/devcontainer-features/k9scli.io:1": {},
+    "ghcr.io/dhoeric/features/stern:1": {}
   }
 }

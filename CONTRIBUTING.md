@@ -23,9 +23,9 @@ yet.
 The devcontainer configures Go, container/infrastructure tooling, and pinned
 `adrs` 0.13.1. Rebuild the container after tooling changes. The root module pins
 Go 1.27.5 and OPA 1.23.2; [CI](.github/workflows/go.yml) runs tests, vet, and
-build. Go code currently includes the policy evaluator and a read-only GitHub
-inventory/snapshot CLI, not a persistent monitoring service. The planning POC
-used disposable Go and PostgreSQL containers.
+build. Go code includes the configuration bundle, policy evaluator, read-only
+GitHub collector, and PostgreSQL storage; it is not a production release yet.
+The k9s and stern CLIs help inspect the [k3d example](examples/k3d/README.md).
 
 Manage decisions in [docs/adr](docs/adr/README.md), not a consolidated document:
 
