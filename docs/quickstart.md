@@ -4,9 +4,10 @@
 
 This repository contains an accepted architectural baseline, an
 [OPA evaluator](poc.md#experiment-4-embedded-go-opa-integration), and an early
-read-only GitHub inventory/snapshot CLI. It is not a runnable monitoring
-service: there is no persistence, scheduler, dashboard, product image, chart,
-or cloud module to install.
+read-only GitHub inventory/snapshot CLI. Inventory history can be written to
+PostgreSQL using an explicit migration command. This is not a runnable monitoring
+service: there is no scheduler, dashboard, product image, chart, or cloud module
+to install.
 The development ADR CLI is separate; see its [setup](adr/README.md#setup).
 
 1. Read [scope](product.md) and [technology choices](evaluation.md).
@@ -30,9 +31,24 @@ The development ADR CLI is separate; see its [setup](adr/README.md#setup).
    each endpoint's `status`, `complete`, and `error`; a 404 is not proof of
    missing protection. Workflow history is bounded to 20 runs per repo and job
    details to five runs per repo. Job logs are not fetched.
-5. Pick one candidate organization and the questions its first dashboard must
+5. To persist normalized inventory (not the broader snapshot), point the CLI
+   at a database URL file held in an approved secret location:
+
+   ```sh
+   export VIMES_DATABASE_URL_FILE=/run/secrets/vimes-database-url
+   go run ./cmd/vimes migrate
+   go run ./cmd/vimes inventory --org example-org
+   ```
+
+   External PostgreSQL connections require `sslmode=verify-full`; plaintext
+   `sslmode=disable` is accepted only for loopback development. The migration
+   command is an explicit one-off; do not run migrations concurrently from
+   multiple replicas. Inventory writes retain normalized repository facts and
+   expire older observations using a 720-hour default. See the
+   [prototype storage limits](storage.md).
+6. Pick one candidate organization and the questions its first dashboard must
    answer. Do not share tokens or private keys in issues.
-6. Follow [milestone 1](roadmap.md#milestone-1-first-live-vertical-slice)
+7. Follow [milestone 1](roadmap.md#milestone-1-first-live-vertical-slice)
    before attempting a live deployment.
 
 The following is a **planned onboarding journey**, not working commands.

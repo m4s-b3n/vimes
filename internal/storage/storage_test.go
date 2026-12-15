@@ -1,0 +1,132 @@
+package storage
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/m4s-b3n/vimes/internal/githubclient"
+)
+
+func TestValidateDatabaseURL(t *testing.T) {
+	tests := []struct {
+		name        string
+		databaseURL string
+		wantErr     bool
+	}{
+		{
+			name:        "verified TLS",
+			databaseURL: "postgres://user:secret@db.example/vimes?sslmode=verify-full",
+		},
+		{
+			name:        "loopback development",
+			databaseURL: "postgres://user:secret@127.0.0.1/vimes?sslmode=disable",
+		},
+		{
+			name:        "external plaintext rejected",
+			databaseURL: "postgres://user:secret@db.example/vimes?sslmode=disable",
+			wantErr:     true,
+		},
+		{
+			name:        "implicit TLS policy rejected",
+			databaseURL: "postgres://user:secret@db.example/vimes",
+			wantErr:     true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := validateDatabaseURL(test.databaseURL)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("validateDatabaseURL() error = %v, wantErr %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestPostgresInventoryPersistenceAndRetention(t *testing.T) {
+	urlPath := os.Getenv("VIMES_TEST_DATABASE_URL_FILE")
+	if urlPath == "" {
+		t.Skip("set VIMES_TEST_DATABASE_URL_FILE to a dedicated PostgreSQL test database")
+	}
+	databaseURL, err := os.ReadFile(filepath.Clean(urlPath))
+	if err != nil {
+		t.Fatalf("read PostgreSQL test URL file: %v", err)
+	}
+	db, err := Open(context.Background(), strings.TrimSpace(string(databaseURL)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrated := false
+	organization := "vimes-storage-test-" + time.Now().UTC().Format("20060102150405.000000000")
+	t.Cleanup(func() {
+		if migrated {
+			if _, err := db.db.Exec(`DELETE FROM inventory_observations WHERE organization = $1`, organization); err != nil {
+				t.Errorf("clean up synthetic observations: %v", err)
+			}
+		}
+		if err := db.Close(); err != nil {
+			t.Errorf("close PostgreSQL test connection: %v", err)
+		}
+	})
+	if err := Migrate(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	migrated = true
+
+	firstObservedAt := time.Now().UTC().Add(-3 * time.Minute)
+	firstInventory := githubclient.Inventory{
+		Complete: true,
+		Pages:    2,
+		Repositories: []githubclient.Repository{
+			{ID: 101, Name: "public-sample", FullName: organization + "/public-sample"},
+			{ID: 102, Name: "private-sample", FullName: organization + "/private-sample", Private: true},
+		},
+	}
+	if err := db.SaveInventory(context.Background(), organization, firstObservedAt, firstInventory, 24*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.db.Exec(`
+		UPDATE inventory_observations
+		SET recorded_at = now() - interval '2 hours'
+		WHERE organization = $1 AND observed_at = $2
+	`, organization, firstObservedAt); err != nil {
+		t.Fatalf("age synthetic observation: %v", err)
+	}
+
+	secondObservedAt := time.Now().UTC().Add(-time.Minute)
+	partialInventory := githubclient.Inventory{
+		Complete:     false,
+		Pages:        1,
+		Repositories: firstInventory.Repositories[:1],
+	}
+	if err := db.SaveInventory(context.Background(), organization, secondObservedAt, partialInventory, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+
+	var observations, repositories int
+	if err := db.db.QueryRow(`
+		SELECT count(*), coalesce(sum(repository_count), 0)
+		FROM vimes_inventory_history
+		WHERE organization = $1
+	`, organization).Scan(&observations, &repositories); err != nil {
+		t.Fatal(err)
+	}
+	if observations != 1 || repositories != 1 {
+		t.Fatalf("retention result = %d observations, %d repos; want 1 and 1", observations, repositories)
+	}
+	var complete bool
+	if err := db.db.QueryRow(`
+		SELECT collection_complete
+		FROM vimes_repository_history
+		WHERE organization = $1
+	`, organization).Scan(&complete); err != nil {
+		t.Fatal(err)
+	}
+	if complete {
+		t.Fatal("partial inventory was persisted as complete")
+	}
+}

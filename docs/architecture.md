@@ -7,8 +7,10 @@ not yet implemented.
 The CLI can collect installed-repository inventory, teams, runners and runner
 group access, repository rulesets/effective rules/legacy protection, repository
 Actions permissions, and bounded recent workflow/job metadata. It emits
-endpoint-level availability and completeness in JSON; it does not persist data,
-evaluate compliance policies, fetch job logs, or serve dashboards.
+endpoint-level availability and completeness in JSON. The `inventory` command
+can persist normalized repository facts to PostgreSQL; the broader raw snapshot
+is not persisted. Neither command evaluates compliance policies, fetches job
+logs, or serves dashboards. See the [storage boundary](storage.md).
 
 ## Small starting topology
 

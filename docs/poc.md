@@ -145,11 +145,13 @@ was emitted as valid JSON and returned exit status 1. The output included
 rate-limit metadata for 130 API responses.
 
 The snapshot records endpoint status, completeness, errors, HTTP status, and
-available rate-limit metadata. It does not persist observations, evaluate
-compliance, fetch job logs, compute DORA, or serve dashboards. These results
-validate only one Free-plan organization and one App installation; they do not
-establish general API availability, scalability, production readiness, or
-compliance.
+available rate-limit metadata. The `inventory` command now has an optional
+PostgreSQL path for normalized repository facts only; the raw snapshot and its
+runner, settings, and workflow evidence are not stored. The prototype does not
+evaluate compliance, fetch job logs, compute DORA, or serve dashboards. These
+live results validate only one Free-plan organization and one App installation;
+they do not establish general API availability, scalability, production
+readiness, or compliance.
 
 ## Next falsification tests
 

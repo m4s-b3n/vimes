@@ -119,6 +119,11 @@ permissions, support, licenses, and advisories at implementation time.
   Kubernetes-based runner orchestration, not a Vimes dependency.
 - [PostgreSQL license](https://www.postgresql.org/about/licence/):
   open-source database license.
+- [pgx v5.13.0](https://github.com/jackc/pgx/tree/v5.13.0) and its
+  [`database/sql` adapter](https://pkg.go.dev/github.com/jackc/pgx/v5/stdlib):
+  PostgreSQL driver used by the inventory store.
+- [Goose v3.30.2](https://github.com/pressly/goose/tree/v3.30.2):
+  embedded, versioned SQL migrations.
 - [Azure Container Apps scaling](https://learn.microsoft.com/en-us/azure/container-apps/scale-app):
   replicas, scale-to-zero, triggers, and billing boundaries.
 - [Azure PostgreSQL pricing](https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/):

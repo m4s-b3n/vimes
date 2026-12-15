@@ -34,12 +34,18 @@ channel. Never ask for secrets in chat or commit them.
 - Still required: strict configuration/schema validation, durable evidence and
   resumable collection, conditional requests, retry/backoff, and a measured
   request budget. The prototype is not a production collector.
+- Prototype implemented: explicit PostgreSQL migrations and optional inventory
+  persistence for normalized repository facts, with incomplete-sweep markers
+  and a configurable 30-day default retention. Raw snapshots are not stored.
+  Production roles, scheduled purge, dashboards, and database recovery remain
+  open.
 - Default-branch effective-protection check using inherited active rules,
   legacy protection, and explicit unavailable evidence.
 - One Actions/runner overview: status/busy, groups/access where available,
   queue/run metadata; links to logs.
-- PostgreSQL migrations, history, restricted reporting views, and provisioned
-  Grafana dashboards. No Prometheus/Collector dependency for this slice.
+- Extend durable history to typed settings/runner evidence, then provide
+  restricted reporting roles and provisioned Grafana dashboards. No
+  Prometheus/Collector dependency for this slice.
 - Publish a runnable local k3d + Helm quick start with pinned images and no
   default production credentials; recreate config without dashboard clicks.
 - Validate bundled/external PostgreSQL and Grafana, mixed modes, and no
