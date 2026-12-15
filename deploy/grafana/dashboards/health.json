@@ -1,15 +1,1301 @@
 {
   "uid": "vimes-health",
   "title": "Vimes - Collection health",
-  "description": "Scheduled collection every 30 minutes by default. Partial scans preserve available evidence; check coverage rather than treating missing data as zero.",
-  "tags": ["vimes"],
-  "schemaVersion": 41,
-  "refresh": "1m",
-  "time": {"from": "now-24h", "to": "now"},
-  "links": [{"title":"Vimes dashboards","type":"dashboards","tags":["vimes"],"asDropdown":true}],
+  "description": "Self-monitoring: is Vimes collecting fresh, complete evidence within budget, and what does it cost?",
+  "tags": [
+    "vimes"
+  ],
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "5m",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "version": 1,
+  "links": [
+    {
+      "title": "Vimes dashboards",
+      "type": "dashboards",
+      "tags": [
+        "vimes"
+      ],
+      "asDropdown": true,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "organization",
+        "label": "Organization",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "vimes-postgres"
+        },
+        "definition": "SELECT DISTINCT organization FROM vimes_collection_health ORDER BY organization;",
+        "query": "SELECT DISTINCT organization FROM vimes_collection_health ORDER BY organization;",
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "current": {}
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
   "panels": [
-    {"id":1,"type":"table","title":"Latest attempt and age of latest published scan","gridPos":{"x":0,"y":0,"w":24,"h":7},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT DISTINCT ON (organization) organization, started_at, finished_at, state, duration_seconds, endpoint_pages, min_rate_remaining, round((extract(epoch FROM now() - max(finished_at) FILTER (WHERE state IN ('complete','partial')) OVER (PARTITION BY organization)) / 60)::numeric,1) AS published_age_minutes FROM vimes_collection_health ORDER BY organization, started_at DESC, id DESC"}]},
-    {"id":2,"type":"table","title":"Recent collection attempts","description":"Requests include authentication and retries. The rate limit value is the minimum reported by the sampled endpoints.","gridPos":{"x":0,"y":7,"w":24,"h":9},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT organization, started_at, finished_at, state, duration_seconds, requests, min_rate_remaining FROM vimes_collection_health WHERE $__timeFilter(started_at) ORDER BY started_at DESC LIMIT 100"}]},
-    {"id":3,"type":"table","title":"Latest evidence gaps by source","gridPos":{"x":0,"y":16,"w":24,"h":12},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT organization, scope, source, status, count(*) AS samples FROM vimes_endpoint_coverage WHERE status <> 'available' AND observation_id IN (SELECT DISTINCT ON (organization) id FROM vimes_collection_health WHERE state IN ('complete','partial') ORDER BY organization, started_at DESC, id DESC) GROUP BY organization, scope, source, status ORDER BY organization, source, scope, status"}]}
+    {
+      "type": "stat",
+      "title": "Latest attempt",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT state AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} ORDER BY started_at DESC, id DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Complete: every source fully read. Partial: published, with evidence gaps listed below (sampled job history alone makes a scan partial). Failed: nothing published.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "complete": {
+                  "text": "Complete",
+                  "color": "green",
+                  "index": 0
+                },
+                "partial": {
+                  "text": "Partial",
+                  "color": "orange",
+                  "index": 1
+                },
+                "failed": {
+                  "text": "Failed",
+                  "color": "red",
+                  "index": 2
+                },
+                "running": {
+                  "text": "Running",
+                  "color": "blue",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Last published scan",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT extract(epoch FROM now() - max(finished_at))::double precision AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial')",
+          "refId": "A"
+        }
+      ],
+      "description": "Alerts after 75 minutes without a published scan.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2700
+              },
+              {
+                "color": "red",
+                "value": 4500
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Scan duration",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT duration_seconds AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "The collector times out after 3 minutes.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 120
+              },
+              {
+                "color": "red",
+                "value": 170
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "GitHub requests",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT requests AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Requests in the last published scan, against the configured request budget.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 4
+    },
+    {
+      "type": "stat",
+      "title": "Answered from cache",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT 100.0 * COALESCE(conditional_hits, 0) / NULLIF(requests, 0) AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Share of requests answered with 304 Not Modified, which GitHub does not count against the rate limit. Zero unless conditional requests are enabled; GitHub ETags vary by access token, so savings need scans that share an installation token.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 5
+    },
+    {
+      "type": "stat",
+      "title": "Rate limit remaining",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT min_rate_remaining AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Lowest remaining GitHub API quota seen during the last scan.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 500
+              },
+              {
+                "color": "green",
+                "value": 2000
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "GitHub requests per scan",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT finished_at AS time, requests AS \"Requests\", COALESCE(conditional_hits, 0) AS \"Answered from cache (304)\"\nFROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND finished_at IS NOT NULL AND $__timeFilter(finished_at) ORDER BY time",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "pointSize": 6,
+            "showPoints": "always",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "barAlignment": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Answered from cache (304)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 7
+    },
+    {
+      "type": "timeseries",
+      "title": "Scan duration",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT finished_at AS time, duration_seconds AS \"Duration\"\nFROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND finished_at IS NOT NULL AND $__timeFilter(finished_at) ORDER BY time",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "pointSize": 6,
+            "showPoints": "always",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "barAlignment": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 8
+    },
+    {
+      "type": "stat",
+      "title": "Collector peak memory",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT max_rss_bytes AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 9
+    },
+    {
+      "type": "stat",
+      "title": "Collector CPU per scan",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 13,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT cpu_seconds AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 10
+    },
+    {
+      "type": "stat",
+      "title": "Database size",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT database_bytes AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 11
+    },
+    {
+      "type": "stat",
+      "title": "Carried forward",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 13,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COALESCE(carried_forward, 0) AS value FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Repositories whose results were reused from an earlier scan.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 12
+    },
+    {
+      "type": "timeseries",
+      "title": "Collector resources",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT finished_at AS time, max_rss_bytes AS \"Peak memory\"\nFROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND max_rss_bytes IS NOT NULL AND $__timeFilter(finished_at) ORDER BY time",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "pointSize": 6,
+            "showPoints": "always",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "barAlignment": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Peak memory"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 13
+    },
+    {
+      "type": "timeseries",
+      "title": "Database growth",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT finished_at AS time, database_bytes AS \"Database size\"\nFROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND database_bytes IS NOT NULL AND $__timeFilter(finished_at) ORDER BY time",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "pointSize": 6,
+            "showPoints": "always",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "barAlignment": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Database size"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 14
+    },
+    {
+      "type": "table",
+      "title": "Recent collection attempts",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT started_at, state, duration_seconds AS duration, requests, conditional_hits AS \"cache hits\",\n  min_rate_remaining AS \"rate limit remaining\", carried_forward AS \"carried forward\", left(config_digest, 19) AS \"configuration\"\nFROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND $__timeFilter(started_at) ORDER BY started_at DESC LIMIT 100",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "state"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "complete": {
+                        "text": "Complete",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "partial": {
+                        "text": "Partial",
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "failed": {
+                        "text": "Failed",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "running": {
+                        "text": "Running",
+                        "color": "blue",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "duration"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 15
+    },
+    {
+      "type": "table",
+      "title": "Evidence gaps in the latest published scan",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT scope, source, status, count(*) AS samples FROM vimes_endpoint_coverage\nWHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status <> 'available'\nGROUP BY scope, source, status ORDER BY source, scope, status",
+          "refId": "A"
+        }
+      ],
+      "description": "Sources Vimes could not fully read. Red usually means a missing GitHub App permission or plan limit. Orange is retried or ambiguous: GitHub returns 404 both for absent legacy protection and for hidden resources. Blue is a bounded sample by design.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "forbidden_or_plan_limited": {
+                        "text": "forbidden or plan-limited",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "unauthorized": {
+                        "text": "unauthorized",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "invalid_response": {
+                        "text": "invalid response",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "request_error": {
+                        "text": "request error",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "not_found_or_hidden": {
+                        "text": "not found or hidden",
+                        "color": "orange",
+                        "index": 4
+                      },
+                      "request_budget_exhausted": {
+                        "text": "budget exhausted - retried next scan",
+                        "color": "orange",
+                        "index": 5
+                      },
+                      "rate_limited": {
+                        "text": "rate limited - retried next scan",
+                        "color": "orange",
+                        "index": 6
+                      },
+                      "transient_error": {
+                        "text": "transient error - retried next scan",
+                        "color": "orange",
+                        "index": 7
+                      },
+                      "carried_forward": {
+                        "text": "carried forward from earlier scan",
+                        "color": "orange",
+                        "index": 8
+                      },
+                      "sampled": {
+                        "text": "sampled by design",
+                        "color": "blue",
+                        "index": 9
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 16
+    }
   ]
 }

@@ -1,15 +1,850 @@
 {
   "uid": "vimes-compliance",
   "title": "Vimes - Default branch protection",
-  "description": "A baseline check, not a bypass or merge-control audit. Archived repositories are excluded from the check.",
-  "tags": ["vimes"],
-  "schemaVersion": 41,
+  "description": "Is every active repository's default branch protected by rulesets or branch protection? Red needs action; orange needs evidence.",
+  "tags": [
+    "vimes"
+  ],
+  "editable": false,
+  "graphTooltip": 1,
   "refresh": "5m",
-  "time": {"from": "now-7d", "to": "now"},
-  "links": [{"title":"Vimes dashboards","type":"dashboards","tags":["vimes"],"asDropdown":true}],
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "version": 1,
+  "links": [
+    {
+      "title": "Vimes dashboards",
+      "type": "dashboards",
+      "tags": [
+        "vimes"
+      ],
+      "asDropdown": true,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "organization",
+        "label": "Organization",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "vimes-postgres"
+        },
+        "definition": "SELECT DISTINCT organization FROM vimes_collection_health ORDER BY organization;",
+        "query": "SELECT DISTINCT organization FROM vimes_collection_health ORDER BY organization;",
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "current": {}
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
   "panels": [
-    {"id":1,"type":"table","title":"Latest collection by outcome","description":"Unknown is not a failure. Use Collection health to verify freshness and coverage.","gridPos":{"x":0,"y":0,"w":12,"h":7},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT organization, status, count(*) AS repositories FROM vimes_compliance WHERE observation_id IN (SELECT DISTINCT ON (organization) id FROM vimes_collection_health WHERE state IN ('complete','partial') ORDER BY organization, started_at DESC, id DESC) GROUP BY organization, status ORDER BY organization, status"}]},
-    {"id":2,"type":"table","title":"Latest evidence by repository","description":"Active rules exclude evaluate-only and disabled rulesets. Counts do not prove required reviews or checks; null means unavailable.","gridPos":{"x":0,"y":7,"w":24,"h":16},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT repository, branch, status, reason, active_rules, visible_rulesets, actions_enabled, observed_at FROM vimes_compliance WHERE observation_id IN (SELECT DISTINCT ON (organization) id FROM vimes_collection_health WHERE state IN ('complete','partial') ORDER BY organization, started_at DESC, id DESC) ORDER BY CASE status WHEN 'fail' THEN 0 WHEN 'unknown' THEN 1 WHEN 'pass' THEN 2 ELSE 3 END, repository"}]},
-    {"id":3,"type":"timeseries","title":"Protection findings over time","gridPos":{"x":0,"y":23,"w":24,"h":8},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"time_series","rawQuery":true,"rawSql":"SELECT observed_at AS time, organization || ' / ' || status AS metric, count(*)::double precision AS value FROM vimes_compliance WHERE $__timeFilter(observed_at) GROUP BY observed_at, organization, status ORDER BY time"}]}
+    {
+      "type": "gauge",
+      "title": "Confirmed protected",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 5,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE status = 'pass') / NULLIF(count(*) FILTER (WHERE status IN ('pass', 'fail', 'unknown')), 0) AS value\nFROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "refId": "A"
+        }
+      ],
+      "description": "Share of active repositories whose default branch is confirmed protected. Unknown evidence counts against confirmation but is not a violation; archived repositories are excluded.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "green",
+                "value": 95
+              }
+            ]
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Protected",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS value FROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'pass'",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Unprotected",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS value FROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'fail'",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "Unknown",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 13,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS value FROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'unknown'",
+          "refId": "A"
+        }
+      ],
+      "description": "Not evaluated: see the reason column. Unknown is neither compliant nor a violation.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 4
+    },
+    {
+      "type": "stat",
+      "title": "Archived",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 17,
+        "y": 0,
+        "w": 3,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS value FROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'not_applicable'",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8e8e8e",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 5
+    },
+    {
+      "type": "stat",
+      "title": "Carried forward",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE carried_forward) AS value FROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "refId": "A"
+        }
+      ],
+      "description": "Repositories whose finding comes from an earlier scan because the latest scan ran out of request budget or hit a rate limit. See evidence age.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 6
+    },
+    {
+      "type": "piechart",
+      "title": "Repositories by status",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE status = 'pass') AS \"Protected\", count(*) FILTER (WHERE status = 'fail') AS \"Unprotected\",\n  count(*) FILTER (WHERE status = 'unknown') AS \"Unknown\", count(*) FILTER (WHERE status = 'not_applicable') AS \"Archived\"\nFROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Protected"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unprotected"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unknown"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Archived"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": [
+          "value"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "id": 7
+    },
+    {
+      "type": "timeseries",
+      "title": "Status over time",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 6,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT observed_at AS time,\n  count(*) FILTER (WHERE status = 'pass') AS \"Protected\", count(*) FILTER (WHERE status = 'fail') AS \"Unprotected\",\n  count(*) FILTER (WHERE status = 'unknown') AS \"Unknown\", count(*) FILTER (WHERE status = 'not_applicable') AS \"Archived\"\nFROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id IN (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') AND $__timeFilter(finished_at))\nGROUP BY observed_at ORDER BY time",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 45,
+            "pointSize": 6,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "barAlignment": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Protected"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unprotected"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unknown"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Archived"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 8
+    },
+    {
+      "type": "table",
+      "title": "Repositories - unprotected first",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT split_part(repository, '/', 2) AS repository, branch, status, reason,\n  active_rules AS \"active rules\", visible_rulesets AS \"rulesets\", actions_enabled AS \"Actions enabled\",\n  extract(epoch FROM now() - evidence_observed_at)::double precision AS evidence_age, carried_forward\nFROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)\nORDER BY CASE status WHEN 'fail' THEN 0 WHEN 'unknown' THEN 1 WHEN 'pass' THEN 2 ELSE 3 END, repository",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "pass": {
+                        "text": "Protected",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "fail": {
+                        "text": "Unprotected",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "unknown": {
+                        "text": "Unknown",
+                        "color": "orange",
+                        "index": 2
+                      },
+                      "not_applicable": {
+                        "text": "Archived",
+                        "color": "text",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "repository"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open repository rules on GitHub",
+                    "url": "https://github.com/${organization}/${__value.raw}/settings/rules",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "evidence_age"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              },
+              {
+                "id": "displayName",
+                "value": "evidence age"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "carried_forward"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "carried forward"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "reason"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 420
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 9
+    }
   ]
 }

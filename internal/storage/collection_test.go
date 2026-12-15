@@ -99,4 +99,5 @@ func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
 		carried || !evidenceAt.Equal(observed) {
 		t.Fatalf("compliance view: carried=%v at=%v err=%v", carried, evidenceAt, err)
 	}
+	executeDashboardQueries(t, db, organization, "overview", "compliance", "actions", "health")
 }

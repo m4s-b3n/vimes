@@ -5,54 +5,76 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
 )
 
-type dashboardQuery struct {
-	RawSQL string `json:"rawSql"`
-}
-
-type inventoryDashboard struct {
+type dashboard struct {
+	UID    string `json:"uid"`
 	Panels []struct {
-		Targets []dashboardQuery `json:"targets"`
+		Title   string `json:"title"`
+		Targets []struct {
+			RawSQL string `json:"rawSql"`
+		} `json:"targets"`
 	} `json:"panels"`
 	Templating struct {
 		List []struct {
-			Name string `json:"name"`
+			Name  string `json:"name"`
+			Query string `json:"query"`
 		} `json:"list"`
 	} `json:"templating"`
 }
 
-func TestInventoryDashboardUsesReadOnlyViewsAndEscapedOrganization(t *testing.T) {
-	dashboard := readInventoryDashboard(t)
-	if len(dashboard.Panels) == 0 {
-		t.Fatal("inventory dashboard has no panels")
+var (
+	dashboardRelation = regexp.MustCompile(`(?i)\b(?:from|join)\s+([a-z_][a-z0-9_.]*)`)
+	grantedView       = regexp.MustCompile(`public\.(vimes_[a-z_]+)`)
+	notRelation       = regexp.MustCompile(`(?i)'[^']*'|"[^"]*"|extract\(\s*\w+\s+from`)
+	timeFilter        = regexp.MustCompile(`\$__timeFilter\(([a-z_]+)\)`)
+	timeGroup         = regexp.MustCompile(`\$__timeGroupAlias\(([a-z_]+), \$__interval\)`)
+)
+
+// Every dashboard query must read only views granted to the reporting role
+// and filter by the escaped organization variable.
+func TestDashboardsUseGrantedViewsAndEscapedOrganization(t *testing.T) {
+	grantSQL, err := os.ReadFile(filepath.Join("..", "..", "deploy", "postgres", "reporting-role.sql"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	hasOrganizationVariable := false
-	for _, variable := range dashboard.Templating.List {
-		if variable.Name == "organization" {
-			hasOrganizationVariable = true
+	granted := map[string]bool{"jobs": true}
+	for _, match := range grantedView.FindAllStringSubmatch(string(grantSQL), -1) {
+		granted[match[1]] = true
+	}
+	dashboards := readDashboards(t)
+	if len(dashboards) < 5 {
+		t.Fatalf("found %d dashboards, want at least 5", len(dashboards))
+	}
+	for name, dashboard := range dashboards {
+		if len(dashboard.Templating.List) != 1 || dashboard.Templating.List[0].Name != "organization" {
+			t.Errorf("%s: want exactly one organization variable", name)
 		}
-	}
-	if !hasOrganizationVariable {
-		t.Fatal("inventory dashboard has no organization selector")
-	}
-	for _, panel := range dashboard.Panels {
-		for _, target := range panel.Targets {
-			query := strings.ToLower(target.RawSQL)
-			if !strings.Contains(query, "vimes_inventory_history") &&
-				!strings.Contains(query, "vimes_repository_history") {
-				t.Errorf("dashboard query does not use a reporting view: %q", target.RawSQL)
+		queries := []string{}
+		for _, variable := range dashboard.Templating.List {
+			queries = append(queries, variable.Query)
+		}
+		for _, panel := range dashboard.Panels {
+			if len(panel.Targets) == 0 {
+				t.Errorf("%s/%s: panel has no query", name, panel.Title)
 			}
-			if strings.Contains(query, "inventory_observations") ||
-				strings.Contains(query, "repository_observations") {
-				t.Errorf("dashboard query accesses a base table: %q", target.RawSQL)
+			for _, target := range panel.Targets {
+				if !strings.Contains(target.RawSQL, "${organization:sqlstring}") {
+					t.Errorf("%s/%s: query does not filter by the escaped organization", name, panel.Title)
+				}
+				queries = append(queries, target.RawSQL)
 			}
-			if !strings.Contains(target.RawSQL, "${organization:sqlstring}") {
-				t.Errorf("dashboard query does not safely interpolate organization: %q", target.RawSQL)
+		}
+		for _, query := range queries {
+			for _, relation := range dashboardRelation.FindAllStringSubmatch(notRelation.ReplaceAllString(query, ""), -1) {
+				if !granted[strings.ToLower(relation[1])] {
+					t.Errorf("%s: query reads %q, which the reporting role cannot read", name, relation[1])
+				}
 			}
 		}
 	}
@@ -99,26 +121,33 @@ func TestGrafanaProvisioningUsesExternalSecretsAndTLS(t *testing.T) {
 	}
 }
 
-func executeInventoryDashboardQueries(t *testing.T, db *Database, organization string) {
+// executeDashboardQueries runs every query of the named dashboards with
+// Grafana macros expanded, proving the SQL matches the current views.
+func executeDashboardQueries(t *testing.T, db *Database, organization string, names ...string) {
 	t.Helper()
-	dashboard := readInventoryDashboard(t)
+	dashboards := readDashboards(t)
 	quotedOrganization := "'" + strings.ReplaceAll(organization, "'", "''") + "'"
-	for _, panel := range dashboard.Panels {
-		for _, target := range panel.Targets {
-			query := strings.ReplaceAll(target.RawSQL, "${organization:sqlstring}", quotedOrganization)
-			query = strings.ReplaceAll(query, "$__timeFilter(observed_at)", "observed_at >= now() - interval '30 days'")
-			rows, err := db.db.QueryContext(context.Background(), query)
-			if err != nil {
-				t.Errorf("execute inventory dashboard query: %v\n%s", err, query)
-				continue
-			}
-			for rows.Next() {
-			}
-			if err := rows.Err(); err != nil {
-				t.Errorf("read inventory dashboard query results: %v", err)
-			}
-			if err := rows.Close(); err != nil {
-				t.Errorf("close inventory dashboard query rows: %v", err)
+	for _, name := range names {
+		dashboard, found := dashboards[name]
+		if !found {
+			t.Fatalf("dashboard %s not found", name)
+		}
+		for _, panel := range dashboard.Panels {
+			for _, target := range panel.Targets {
+				query := strings.ReplaceAll(target.RawSQL, "${organization:sqlstring}", quotedOrganization)
+				query = timeFilter.ReplaceAllString(query, "$1 >= now() - interval '30 days'")
+				query = timeGroup.ReplaceAllString(query, "date_trunc('hour', $1) AS time")
+				rows, err := db.db.QueryContext(context.Background(), query)
+				if err != nil {
+					t.Errorf("%s/%s: %v\n%s", name, panel.Title, err, query)
+					continue
+				}
+				for rows.Next() {
+				}
+				if err := rows.Err(); err != nil {
+					t.Errorf("%s/%s: %v", name, panel.Title, err)
+				}
+				rows.Close()
 			}
 		}
 	}
@@ -136,16 +165,23 @@ func unmarshalProvisioningFile(t *testing.T, relativePath string, target any) {
 	}
 }
 
-func readInventoryDashboard(t *testing.T) inventoryDashboard {
+func readDashboards(t *testing.T) map[string]dashboard {
 	t.Helper()
-	path := filepath.Join("..", "..", "deploy", "grafana", "dashboards", "inventory.json")
-	content, err := os.ReadFile(path)
+	paths, err := filepath.Glob(filepath.Join("..", "..", "deploy", "grafana", "dashboards", "*.json"))
 	if err != nil {
-		t.Fatalf("read inventory dashboard: %v", err)
+		t.Fatal(err)
 	}
-	var dashboard inventoryDashboard
-	if err := json.Unmarshal(content, &dashboard); err != nil {
-		t.Fatalf("decode inventory dashboard JSON: %v", err)
+	dashboards := map[string]dashboard{}
+	for _, path := range paths {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var parsed dashboard
+		if err := json.Unmarshal(content, &parsed); err != nil {
+			t.Fatalf("decode %s: %v", path, err)
+		}
+		dashboards[strings.TrimSuffix(filepath.Base(path), ".json")] = parsed
 	}
-	return dashboard
+	return dashboards
 }

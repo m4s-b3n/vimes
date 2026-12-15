@@ -89,7 +89,7 @@ func TestPostgresInventoryPersistenceAndRetention(t *testing.T) {
 	if err := db.SaveInventory(context.Background(), organization, firstObservedAt, firstInventory, 24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	executeInventoryDashboardQueries(t, db, organization)
+	executeDashboardQueries(t, db, organization, "inventory")
 	if _, err := db.db.Exec(`
 		UPDATE inventory_observations
 		SET recorded_at = now() - interval '2 hours'
