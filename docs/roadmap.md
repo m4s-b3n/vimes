@@ -18,58 +18,62 @@ Exit: resolved engine decision and a bounded live pilot scope.
 
 ## Milestone 1: first live vertical slice
 
-Prerequisites: maintainer-approved organization name and repository selection,
-an authorized GitHub App installation, secure credentials, and a private report
-channel. Never ask for secrets in chat or commit them.
+Status: **done** (2026-12-15). This is a working slice, not a production
+release; Milestone 2 hardens it.
 
-- The Go 1.27.5 toolchain is pinned and CI runs tests, vet, and build. Rebuild
-  the devcontainer after tooling changes and verify the same toolchain there.
-- Implement strict configuration schema, offline validation, and safe secret
-  references. Add real build/test commands and CI at this point.
-- Prototype implemented: a read-only GitHub App CLI collects paginated
-  installation inventory, teams, organization/repository runners and runner
-  group access, repository rulesets/effective rules/legacy protection, Actions
-  permissions, and bounded recent workflow/job metadata. Endpoint status,
-  partial results, and available rate-limit metadata are explicit.
-- Still required: standalone configuration validation, resumable collection,
-  and conditional requests. The prototype is not a production collector.
-- Prototype implemented: explicit PostgreSQL migrations and optional inventory
-  persistence for normalized repository facts, with incomplete-sweep markers
-  and a configurable 30-day default retention. Raw snapshots are not stored.
-  The local k3d example provisions and runs four Grafana dashboards.
-- Implemented: versioned-in-code default-branch protection baseline using
-  inherited active rules, legacy protection, and explicit unknown findings.
-- Implemented: typed reporting facts for runners and groups, sampled job
-  outcomes and timing, and links to GitHub logs without copying them.
-- Implemented: schema-validated Helm values and initial/scheduled collection
-  with a per-scan request budget and retry/backoff. A separate monitoring stack
-  is not required for the health dashboard. The standalone configuration
-  bundle and resumable/conditional collection remain open.
-- Bundled PostgreSQL/Grafana verified live; adopter-managed chart modes
-  render without creating the disabled services. End-to-end external and
-  mixed-mode validation remains open.
-- Implemented: structured scan logs, request counts, collection health,
-  endpoint coverage, and a Grafana stale-scan rule. Exercise failure
-  scenarios and confirm alert delivery before closing the milestone.
+Delivered:
 
-Exit evidence:
+- Pinned Go toolchain; CI runs `go test`, `go vet`, `go build`, offline
+  configuration validation, and `helm lint`.
+- Strict configuration bundle (`v1alpha1`) with JSON Schema, offline
+  `vimes validate`, file-based secret references, and a recorded bundle digest.
+  See [configuration](configuration.md).
+- Read-only GitHub App collector: installation inventory, teams, organization
+  and repository runners, runner-group access, rulesets, effective rules,
+  legacy protection, Actions permissions, and bounded workflow job samples.
+- Resumable collection: a per-scan request budget; repositories not reached
+  keep their previous evidence, marked carried forward with its age; the next
+  scan visits the stalest first.
+- Opt-in conditional requests (ETag cache). Off by default; see below.
+- Versioned default-branch protection baseline in embedded OPA/Rego with
+  explicit `unknown`.
+- PostgreSQL migrations, retention, and reporting views. Grafana reads views
+  only, through one shared [reporting-role.sql](../deploy/postgres/reporting-role.sql).
+- Five provisioned dashboards (Overview home, Inventory, Compliance, Actions,
+  Collection health), a stale-scan alert rule, and optional webhook delivery.
+- Helm chart: bundled or adopter-provided PostgreSQL and Grafana, including
+  sidecar ConfigMaps for the community Grafana chart.
 
-- Live k3d run, 2026-12-15: 13 observed repositories; 8 passed the
-  protection-presence check, 1 was confirmed unprotected, and 4 were archived.
-  One repeat scan made 144 GitHub requests and captured 126 sampled jobs.
-  All 11 new panels executed through Grafana; the reporting role could not
-  select the underlying observation table. The stale-scan rule evaluated
-  successfully with fresh data.
-- The launcher enables a local PostgreSQL PVC on fresh installs. A disposable
-  k3d namespace retained a test row across PostgreSQL pod replacement.
-- A Job cloned from the CronJob with a two-request cap stopped at two GitHub
-  requests and recorded a failed attempt without replacing published findings.
-- Counts agree with the installed selection; denied/partial access is visible.
-- Evaluate-only protection cannot pass active-enforcement checks.
-- Restart preserves state; duplicate/late events and attempts are covered by tests.
-- No monitored settings changed; no secret is present in output/history.
-- Measure API calls, collection lag, CPU/RSS, DB growth, and onboarding steps.
-  Set supported scale/freshness/budget from these results, not guesswork.
+Exit evidence (live k3d, org `infinite-automations`, 2026-12-15):
+
+- A full scan published 13 repositories and 126 sampled jobs with 133 GitHub
+  requests in about 50 s. Collector peak RSS about 32–40 MiB, CPU about 0.25 s
+  per scan, database about 9.6 MiB.
+- Compliance: 8 protected, 0 unprotected, 1 unknown (`.github`: no visible
+  rules, and legacy protection is hidden without Contents read), 4 archived.
+- All 60 dashboard panel queries ran through Grafana's query API without
+  errors in three modes: bundled; bundled PostgreSQL with community Grafana
+  chart 15.0.0 (sidecars); adopter PostgreSQL (non-superuser owner, manual
+  `reporting-role.sql`) with bundled Grafana.
+- The `vimes_grafana` role was denied `github_response_cache`, base tables,
+  and temporary tables in bundled and adopter databases.
+- A 40-request budget published `partial` with 10 repositories carried
+  forward; a second such scan refreshed a different set (the stalest first).
+- A Job capped at two requests recorded a failed attempt without replacing
+  published findings. PostgreSQL data survived pod replacement on the PVC.
+- The stale-scan rule fired for a fake stale organization and Grafana
+  delivered firing and resolved notifications to an in-cluster webhook
+  through the provisioned contact point.
+- No monitored settings changed; no secret appeared in logs or history.
+
+Findings that change plans:
+
+- GitHub ETags vary by access token (`Vary: Authorization`); a new
+  installation token gets `200` and a new ETag. Short-lived CronJob scans
+  therefore get no cross-scan `304`s. Conditional requests stay opt-in until
+  a long-running collector reuses its token (Milestone 2).
+- Scans are usually `partial` because job history is a bounded sample. The
+  dashboards show why instead of hiding it.
 
 Outbound polling is acceptable first. Near-real-time claims wait for webhook
 validation. The synthetic planning POC used no credentials; a later read-only
@@ -90,6 +94,10 @@ Depends on milestone 1 evidence.
   private authenticated endpoints, OIDC integration profile, and threat model.
 - Harden Helm upgrades, security contexts/resource limits, external-secret
   integration, and examples for existing Argo CD or Flux.
+- Long-running collector (Deployment with an internal schedule) that keeps its
+  installation token in memory, so conditional requests can save rate limit.
+  Never persist tokens.
+- Put the organization in alert labels so notifications name it directly.
 - SDK telemetry and scrape/OTLP paths validated against one open backend, in
   bundled and external modes; exercise self-monitoring alert delivery.
 - Focused CI checks, dependency updates, vulnerability/secret scanning, SBOM,

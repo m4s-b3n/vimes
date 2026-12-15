@@ -37,13 +37,16 @@ It lets Vimes confirm an unprotected branch without interpreting a GitHub
 
 Run the two commands printed by the launcher. The first reveals the generated
 Grafana password in your terminal; the second opens a localhost port-forward.
-Sign in as `admin`. The dashboards have a **Vimes dashboards** menu:
+Sign in as `admin`. The home page is the **Overview**: colored tiles for the
+most important numbers, then charts. Click a tile to open its dashboard.
+Every dashboard has an **Organization** selector and a **Vimes dashboards** menu.
 
 | Dashboard | What to demo |
 | --- | --- |
+| [Overview](http://localhost:3000/d/vimes-overview) | One look: active repos, % confirmed protected, unknown, offline runners, job failure rate, scan age |
 | [Default branch protection](http://localhost:3000/d/vimes-compliance) | Pass, fail, unknown, and archived; findings with reasons, visible rulesets, and Actions settings |
 | [Actions and runners](http://localhost:3000/d/vimes-actions) | Runner status and group access, sampled workflow job wait and duration, links to failed jobs on GitHub |
-| [Collection health](http://localhost:3000/d/vimes-health) | Scan freshness, GitHub request usage, and evidence gaps |
+| [Collection health](http://localhost:3000/d/vimes-health) | Scan state and freshness, GitHub requests, rate limit, collector CPU/memory, database size, evidence gaps |
 | [GitHub inventory](http://localhost:3000/d/vimes-github-inventory) | App-visible repository population and history |
 
 Choose **Last 30 days** on Actions if the organization runs workflows infrequently.
@@ -51,9 +54,26 @@ Jobs come from at most five recent runs per repository per scan, including
 returned rerun attempts. These are sample timings, not fleet-wide SLOs.
 No logs are copied. The branch check establishes protection presence, not
 required reviews, check quality, or absence of bypass exemptions.
+Colors mean the same everywhere: green is good, orange needs a look
+(unknown, carried forward, sampled), red is a confirmed problem. A scan is
+usually **Partial** because job history is a bounded sample; the evidence-gaps
+table on Collection health says why.
+
 Grafana also provisions a stale-scan rule (75 minutes without a published
-scan at the default cadence). The local example does not configure a
-notification destination.
+scan at the default cadence). To deliver it, put a webhook URL in a private
+file and pass `--alert-webhook-url-file FILE`. The URL is stored only in the
+`alert-webhook` Secret.
+
+## Update a running example
+
+After changing code, dashboards, or flags, upgrade in place. The launcher
+rebuilds the image, keeps the data, and runs a new initial scan.
+
+```sh
+bash examples/k3d/up.sh --upgrade \
+  --org YOUR_ORG --app-id "$GITHUB_APP_ID" --key-file "$GITHUB_APP_KEY_PATH" \
+  --kubeconfig .local/vimes-k3d/kubeconfig
+```
 
 If running in a remote VS Code devcontainer, forward port `3000` to your
 machine from the **Ports** panel and use the local port shown there.
@@ -64,7 +84,7 @@ If startup fails, check the Job's pod using the same kubeconfig:
 kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes get pods
 kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes describe job/collect-initial-1
 kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes logs job/collect-initial-1 -c migrate
-kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes logs job/collect-initial-1 -c inventory
+kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes logs job/collect-initial-1 -c collect
 ```
 
 Treat the dashboards and any diagnostic logs as private. This example is for
@@ -81,12 +101,40 @@ in place, because Helm would remove the bundled workloads and their data.
 
 | Value | What to provide before installing |
 | --- | --- |
-| `bundledPostgres: false` | Run `vimes migrate --database-url-file FILE` against your database. Supply the `inventory-database` Secret (`url`) with a verified TLS writer URL and `postgres-ca` ConfigMap (`ca.crt`). If using bundled Grafana, set `reporting.host`, `reporting.database`, and `reporting.user`, supply its `grafana-reporting` Secret (`password`), and grant that role `SELECT` on the reporting views only. |
-| `bundledGrafana: false` | Install the repository's [Grafana provisioning](../../deploy/grafana/provisioning) and [dashboard JSON](../../deploy/grafana/dashboards) in your Grafana. Use a reporting role and a verified TLS connection that can reach PostgreSQL. |
+| `bundledPostgres: false` | A database owned by a non-superuser role. Supply the `inventory-database` Secret (`url`, verified TLS) and `postgres-ca` ConfigMap (`ca.crt`). The collector Job runs `migrate` on every scan. After the first scan, run [reporting-role.sql](../../deploy/postgres/reporting-role.sql) as the owner role, which needs `CREATEROLE` (usage is in the file header). Set `reporting.host` (and `database`, `user`) and the `grafana-reporting` Secret (`password`). |
+| `bundledGrafana: false` | The chart publishes ConfigMaps for the [Grafana chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana) sidecars: `grafana_datasource`, `grafana_alert`, and `grafana_dashboard` (folder annotation `grafana_folder: Vimes`). See the values below. |
 
-Both modes still need a `github-app` Secret (`id`, `key.pem`). Bundled Grafana
+Both modes still need the `github-app` Secret (`key.pem`). Bundled Grafana
 also needs `grafana-login` (`password`). For bundled PostgreSQL, see the Secret
 and ConfigMap creation commands in [up.sh](up.sh).
+
+Values for the community Grafana chart, verified with chart 15.0.0 and
+Grafana 12.3.8 in the same namespace as bundled PostgreSQL:
+
+```yaml
+env:
+  VIMES_GRAFANA_DB_HOST: postgres:5432
+  VIMES_GRAFANA_DB_NAME: vimes
+  VIMES_GRAFANA_DB_USER: vimes_grafana
+  VIMES_GRAFANA_DB_CA_FILE: /ca/ca.crt
+envValueFrom:
+  VIMES_GRAFANA_DB_PASSWORD:
+    secretKeyRef: {name: grafana-reporting, key: password}
+extraConfigmapMounts:
+  - {name: postgres-ca, configMap: postgres-ca, mountPath: /ca, readOnly: true}
+sidecar:
+  dashboards:
+    enabled: true
+    folderAnnotation: grafana_folder
+    provider: {foldersFromFilesStructure: true}
+  datasources: {enabled: true}
+  alerts: {enabled: true}
+```
+
+```sh
+helm install grafana oci://ghcr.io/grafana-community/helm-charts/grafana \
+  --version 15.0.0 --namespace vimes -f grafana-values.yaml
+```
 
 ## Remove or start again
 
@@ -99,7 +147,8 @@ k3d cluster delete vimes-local
 rm -f -- .local/vimes-k3d/kubeconfig
 ```
 
-Sources checked 2026-12-15: [active branch rules](https://docs.github.com/en/rest/repos/rules),
+Sources checked 2026-12-15: [Grafana community Helm charts](https://grafana-community.github.io/helm-charts/),
+[active branch rules](https://docs.github.com/en/rest/repos/rules),
 [workflow job attempts](https://docs.github.com/en/rest/actions/workflow-jobs),
 [k3d image import](https://k3d.io/stable/usage/commands/k3d_image_import/),
 and [Grafana PostgreSQL provisioning](https://grafana.com/docs/grafana/latest/datasources/postgres/configure/).

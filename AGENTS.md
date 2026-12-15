@@ -3,9 +3,9 @@
 ## Read first
 
 Read [README.md](README.md), [decisions](docs/adr/index.md), and the documentation
-relevant to the change. This is currently a design repository with early Go
-prototypes, not a runnable monitoring service. Do not invent working commands,
-endpoints, benchmarks, or support claims.
+relevant to the change. Vimes has a working first slice (see the
+[roadmap](docs/roadmap.md)), not a production release. Do not invent working
+commands, endpoints, benchmarks, or support claims.
 
 ## Invariants
 
@@ -32,10 +32,14 @@ Use the [MADR/adrs workflow](docs/adr/README.md) for architectural decisions.
 Policy evaluation uses embedded OPA/Rego (ADR-0011, supersedes CEL ADR-0005).
 
 Keep changes small. Add focused tests for changed behavior and document the
-exact command and result. The root Go module contains the OPA evaluator, a
-read-only GitHub App client, and a prototype inventory/snapshot CLI; it does not
-provide durable storage, scheduling, dashboards, or a runnable product service.
-Use `go test ./...`, `go vet ./...`, and `go build ./...`.
+exact command and result. The root Go module contains the configuration
+bundle, the OPA evaluator, the read-only GitHub App collector, and PostgreSQL
+storage. Dashboards live in `deploy/grafana`; the k3d chart in `examples/k3d`.
+Use `go test ./...`, `go vet ./...`, `go build ./...`, and
+`go run ./cmd/vimes validate --config examples/configuration/vimes.yaml`.
+Database tests run when `VIMES_TEST_DATABASE_URL_FILE` points to a disposable
+PostgreSQL URL file. New reporting views must be granted in
+`deploy/postgres/reporting-role.sql`; the dashboard test enforces it.
 
 Keep POC scripts, downloads, credentials, API payloads, and machine-local outputs
 outside the worktree or in ignored local directories. Never send repository or

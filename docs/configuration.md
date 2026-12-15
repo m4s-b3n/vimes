@@ -1,9 +1,60 @@
 # Configuration contract
 
-Status: **draft design examples, not executable configuration**. There is no
-Vimes parser, schema, CLI, or policy-fact adapter yet.
+Status: the collector configuration below is **implemented** (`v1alpha1`).
+The larger target model and custom policies further down are still design drafts.
 
-## One reproducible model
+## Implemented: collector configuration `v1alpha1`
+
+One YAML file, checked by [the JSON Schema](../schemas/configuration.v1alpha1.schema.json)
+and by the same Go validation the collector uses. Unknown fields fail.
+Secrets are file paths, never values. Full example:
+[vimes.yaml](../examples/configuration/vimes.yaml).
+
+```yaml
+apiVersion: vimes.dev/v1alpha1
+kind: Configuration
+github:
+  organization: my-org
+  app:
+    id: 123456                     # numeric App ID, not a secret
+    privateKeyFile: /var/run/secrets/vimes/github-app/key.pem
+collection:
+  requestBudget: 400               # hard cap on GitHub requests per scan
+  timeout: 3m
+  readBranchMetadata: false        # true only with Contents: read
+  conditionalRequests: false       # see note below
+storage:
+  databaseURLFile: /var/run/secrets/vimes/database/url
+  retention: 720h
+```
+
+Validate offline before deploying (no network, no secret files read):
+
+```sh
+$ go run ./cmd/vimes validate --config examples/configuration/vimes.yaml
+{"valid":true,"digest":"sha256:…"}
+```
+
+An invalid bundle prints `{"valid":false,"error":"…"}` and exits 1.
+`migrate` and `collect` take the same `--config` file. Every scan records the
+bundle digest, shown on the Collection health dashboard.
+
+When the request budget runs out, the scan is still published as `partial`.
+Repositories it did not reach keep their previous evidence, marked
+**carried forward** with its age. The next scan visits the stalest
+repositories first.
+
+`conditionalRequests` caches ETags and sends `If-None-Match`. GitHub ETags
+vary by access token (`Vary: Authorization`). Each scheduled scan mints a new
+installation token, so cross-scan `304 Not Modified` answers do not happen
+today. Checked live 2026-12-15: the same token got 304; a new token got 200 with
+a different ETag. Keep it off until the collector reuses tokens across scans.
+See [GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests).
+
+## Target model
+
+The rest of this page describes where the contract is going. It is not
+executable yet.
 
 Use versioned YAML validated by a shipped JSON Schema. Reject unknown fields,
 duplicate keys, invalid durations/selectors, duplicate IDs, unsafe endpoints,
@@ -15,7 +66,7 @@ flags, and files. Environment variables provide secret references/bootstrap
 paths, not an undocumented second policy store. Record the canonical bundle
 digest on findings.
 
-### Example deployment configuration
+### Example target deployment configuration
 
 ```yaml
 apiVersion: vimes.dev/v1alpha1
@@ -138,7 +189,7 @@ definitions. Dashboard filters are temporary query inputs, not saved policy.
 Sandbox edits must export before promotion. Reject direct durable production UI
 edits; any future authoring UI uses the same validation/export model.
 
-Future CLI acceptance contract: validate offline, preview with evidence, explain
-findings, export without secrets, and activate atomically. A failed reload keeps
-the last known valid bundle **and** raises an explicit config-error condition.
-There are no such commands to run yet.
+Future CLI acceptance contract: validate offline (implemented as
+`vimes validate`), preview with evidence, explain findings, export without
+secrets, and activate atomically. A failed reload keeps the last known valid
+bundle **and** raises an explicit config-error condition.

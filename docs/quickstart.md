@@ -1,18 +1,33 @@
 # Quick start
 
-## Open the inventory dashboard locally
+## Open the dashboards locally
 
 Use the [k3d example](../examples/k3d/README.md) to start PostgreSQL and Grafana,
-collect GitHub evidence with your App, and port-forward the dashboards.
+collect GitHub evidence with your App, and port-forward the dashboards. The
+**Overview** dashboard opens first and shows the key numbers at a glance.
 It is a disposable local example, not a production deployment.
 
-## Run the CLI without Kubernetes
+## Run the collector without Kubernetes
+
+Copy [vimes.yaml](../examples/configuration/vimes.yaml), set your organization,
+App ID, and secret file paths, then:
+
+```sh
+go run ./cmd/vimes validate --config vimes.yaml   # offline; no secrets read
+go run ./cmd/vimes migrate  --config vimes.yaml
+go run ./cmd/vimes collect  --config vimes.yaml   # one scan, JSON log summary
+```
+
+Schedule `collect` (the k3d example uses a CronJob). Options are in the
+[configuration contract](configuration.md).
+
+## Explore with the prototype CLI
 
 This repository contains an accepted architectural baseline, an
 [OPA evaluator](poc.md#experiment-4-embedded-go-opa-integration), and an early
 read-only GitHub inventory/snapshot CLI. Inventory history can be written to
-PostgreSQL using an explicit migration command. There is no long-running
-collector, production chart, or cloud module to install.
+PostgreSQL using an explicit migration command. There is no production
+chart or cloud module to install yet.
 The development ADR CLI is separate; see its [setup](adr/README.md#setup).
 
 1. Read [scope](product.md) and [technology choices](evaluation.md).

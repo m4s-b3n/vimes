@@ -41,7 +41,12 @@ Run the current Go checks from the repository root:
 go test ./...
 go vet ./...
 go build ./...
+go run ./cmd/vimes validate --config examples/configuration/vimes.yaml
 ```
+
+Storage and dashboard tests also run against a disposable PostgreSQL when
+`VIMES_TEST_DATABASE_URL_FILE` names a file containing its URL. CI also runs
+`helm lint` for the [k3d chart](examples/k3d/chart) in each mode.
 
 Documentation changes should preserve relative links and clearly label
 unimplemented examples. Keep these commands documented as the root module grows.

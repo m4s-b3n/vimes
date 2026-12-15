@@ -2,11 +2,11 @@
 
 An open-source monitoring and observability solution for GitHub.
 
-**Status: accepted design plus early Go prototypes for embedded policy evaluation
-and read-only GitHub evidence collection. The inventory CLI can persist
-normalized repository history to PostgreSQL. A disposable k3d example also
-collects branch, runner, and Actions evidence on a schedule and provisions
-four Grafana dashboards. There is no production deployment yet.**
+**Status: first live vertical slice ([Milestone 1](docs/roadmap.md)). A Go
+collector reads GitHub through a read-only App on a schedule, evaluates branch
+protection with embedded OPA/Rego, and stores evidence in PostgreSQL. Five
+Grafana dashboards show it at a glance. A disposable k3d example runs it all
+locally. There is no production release yet.**
 
 ## What we are building
 
@@ -30,7 +30,7 @@ exploration must not become an undocumented production dependency.
 | Review the stack and alternatives            | [Evaluation](docs/evaluation.md)                                         |
 | Understand the components and data flow      | [Architecture](docs/architecture.md)                                     |
 | Review the prototype database boundary       | [Storage](docs/storage.md)                                                |
-| Review the first Grafana dashboard source    | [Grafana provisioning](deploy/grafana)                                     |
+| Review the Grafana dashboards and alerts     | [Grafana provisioning](deploy/grafana)                                     |
 | Review why choices were made                 | [Decision index](docs/adr/index.md) / [ADR workflow](docs/adr/README.md) |
 | Compare CEL, OPA, and Kyverno                | [Policy engines](docs/policy-engines.md)                                 |
 | Plan Kubernetes and existing infrastructure  | [Deployment](docs/deployment.md)                                         |
