@@ -62,6 +62,8 @@ Exit evidence:
   successfully with fresh data.
 - The launcher enables a local PostgreSQL PVC on fresh installs. A disposable
   k3d namespace retained a test row across PostgreSQL pod replacement.
+- A Job cloned from the CronJob with a two-request cap stopped at two GitHub
+  requests and recorded a failed attempt without replacing published findings.
 - Counts agree with the installed selection; denied/partial access is visible.
 - Evaluate-only protection cannot pass active-enforcement checks.
 - Restart preserves state; duplicate/late events and attempts are covered by tests.
