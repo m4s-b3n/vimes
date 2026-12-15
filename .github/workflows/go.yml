@@ -8,14 +8,13 @@ permissions: {}
 
 jobs:
   lint:
-    uses: infinite-automations/workflows/.github/workflows/lint.yml@ff21bbb4b770d07a0ffe4203d7f5f76cf6b70d70 # v1.5.0
+    uses: infinite-automations/workflows/.github/workflows/lint.yml@3845021651366a83387f500a79ff7b63a4cc29f5 # Super-Linter v9.0.0 (Go 1.27 support)
     permissions:
       contents: read
       packages: read
       statuses: write
 
   checks:
-    needs: lint
     runs-on: ubuntu-latest
     permissions:
       contents: read
