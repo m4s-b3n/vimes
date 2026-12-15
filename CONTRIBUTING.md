@@ -12,7 +12,8 @@ experiments.
 3. Discuss changes to architecture, dependencies, licensing, or requirements
    before implementing them; use the [ADR workflow](docs/adr/README.md).
 4. Submit a focused pull request linking the issue. Explain tests and operational
-   impact; update related documentation.
+   impact; update related documentation. Write commit messages as
+   [Conventional Commits](https://www.conventionalcommits.org/) (`feat(policy): …`).
 
 Use GitHub Issues, milestones, and optionally a GitHub Project. Do not maintain a
 second ticketing database in this repository. No project automation is installed

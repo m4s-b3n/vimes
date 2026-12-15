@@ -23,6 +23,23 @@ commands, endpoints, benchmarks, or support claims.
   monitoring stack mandatory.
 - Preserve the existing license pending an explicit maintainer decision.
 
+## Patterns, structure, and process
+
+Always follow established best practice for patterns, structure, and working
+processes. Check primary community guidance when unsure; any deviation needs an
+explicit decision (ADR) first.
+
+- Go: [Effective Go](https://go.dev/doc/effective_go),
+  [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments), and
+  [module layout](https://go.dev/doc/modules/layout): binaries in `cmd/`,
+  non-public packages in `internal/`. Code must pass `gofmt` and `go vet`.
+- Tests: `*_test.go` sits next to the code it tests, as Go expects (the `go`
+  tool finds tests by this suffix and leaves them out of builds). Use
+  `package x_test` for black-box tests and `testdata/` for fixtures. Do not
+  create a separate tree for unit tests.
+- Process: Conventional Commits, small reviewable changes, MADR for decisions,
+  and GitHub issues/projects for tracking.
+
 ## Implementation discipline
 
 Reuse upstream capabilities before writing them. Link primary sources for
