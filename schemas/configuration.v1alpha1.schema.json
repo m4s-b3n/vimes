@@ -33,7 +33,7 @@
         "requestBudget": {"type": "integer", "minimum": 1, "maximum": 2000, "default": 400},
         "timeout": {"$ref": "#/$defs/duration", "default": "3m", "description": "30s to 30m"},
         "readBranchMetadata": {"type": "boolean", "default": false, "description": "Requires Contents: read; confirms unprotected branches."},
-        "conditionalRequests": {"type": "boolean", "default": true, "description": "Reuse ETags; 304 responses do not count against the GitHub primary rate limit."}
+        "conditionalRequests": {"type": "boolean", "default": false, "description": "Persist ETags between scans. GitHub ETags vary by access token, so this only saves rate limit when scans share an installation token."}
       }
     },
     "storage": {

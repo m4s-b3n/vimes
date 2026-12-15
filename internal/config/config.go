@@ -51,7 +51,7 @@ type Collection struct {
 	RequestBudget       int      `yaml:"requestBudget" json:"requestBudget"`
 	Timeout             Duration `yaml:"timeout" json:"timeout"`
 	ReadBranchMetadata  bool     `yaml:"readBranchMetadata" json:"readBranchMetadata"`
-	ConditionalRequests *bool    `yaml:"conditionalRequests" json:"conditionalRequests"`
+	ConditionalRequests bool     `yaml:"conditionalRequests" json:"conditionalRequests"`
 }
 
 type Storage struct {
@@ -132,10 +132,6 @@ func (c *Configuration) applyDefaults() {
 	}
 	if c.Collection.Timeout.Duration == 0 {
 		c.Collection.Timeout.Duration = 3 * time.Minute
-	}
-	if c.Collection.ConditionalRequests == nil {
-		enabled := true
-		c.Collection.ConditionalRequests = &enabled
 	}
 	if c.Storage.Retention.Duration == 0 {
 		c.Storage.Retention.Duration = 30 * 24 * time.Hour

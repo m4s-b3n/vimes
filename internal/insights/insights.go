@@ -19,8 +19,8 @@ var baseline string
 type Report struct {
 	ConfigDigest    string       `json:"config_digest,omitempty"`
 	Requests        int          `json:"requests,omitempty"`
-	ConditionalHits int          `json:"conditional_hits,omitempty"`
-	CarriedForward  int          `json:"carried_forward,omitempty"`
+	ConditionalHits int          `json:"conditional_hits"`
+	CarriedForward  int          `json:"carried_forward"`
 	MaxRSSBytes     int64        `json:"max_rss_bytes,omitempty"`
 	CPUSeconds      float64      `json:"cpu_seconds,omitempty"`
 	DatabaseBytes   int64        `json:"database_bytes,omitempty"`

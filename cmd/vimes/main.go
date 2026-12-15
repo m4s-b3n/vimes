@@ -219,7 +219,7 @@ func collect(ctx context.Context, db *storage.Database, bundle config.Configurat
 		return err
 	}
 	var cache *githubclient.ResponseCache
-	if *bundle.Collection.ConditionalRequests {
+	if bundle.Collection.ConditionalRequests {
 		entries, err := db.LoadResponseCache(ctx, organization, retention)
 		if err != nil {
 			return err

@@ -11,7 +11,7 @@ collection:
   requestBudget: 400
   timeout: 3m
   readBranchMetadata: false
-  conditionalRequests: true
+  conditionalRequests: false
 storage:
   databaseURLFile: /var/run/secrets/vimes/database/url
   retention: 720h

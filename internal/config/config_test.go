@@ -26,10 +26,10 @@ func TestLoadAppliesDefaultsAndStableDigest(t *testing.T) {
 		t.Fatal(err)
 	}
 	if config.Collection.RequestBudget != 400 || config.Collection.Timeout.Duration != 3*time.Minute ||
-		!*config.Collection.ConditionalRequests || config.Storage.Retention.Duration != 720*time.Hour {
+		config.Collection.ConditionalRequests || config.Storage.Retention.Duration != 720*time.Hour {
 		t.Fatalf("defaults not applied: %+v", config)
 	}
-	explicit, err := Load(strings.NewReader(valid + "  retention: 720h\ncollection: {requestBudget: 400, conditionalRequests: true}\n"))
+	explicit, err := Load(strings.NewReader(valid + "  retention: 720h\ncollection: {requestBudget: 400, conditionalRequests: false}\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
