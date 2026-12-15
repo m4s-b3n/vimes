@@ -10,6 +10,7 @@ github:
 collection:
   requestBudget: 400
   timeout: 3m
+  interval: 30m
   readBranchMetadata: false
   conditionalRequests: false
 storage:

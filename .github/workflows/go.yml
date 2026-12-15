@@ -4,14 +4,25 @@ on:
   push:
   pull_request:
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
+  lint:
+    uses: infinite-automations/workflows/.github/workflows/lint.yml@ff21bbb4b770d07a0ffe4203d7f5f76cf6b70d70 # v1.5.0
+    permissions:
+      contents: read
+      packages: read
+      statuses: write
+
   checks:
+    needs: lint
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -36,6 +47,10 @@ jobs:
             args+=(--set-file "dashboard.$name=$d/dashboards/$name.json")
           done
           helm lint --strict examples/k3d/chart "${args[@]}"
+          helm lint --strict examples/k3d/chart "${args[@]}" --set collectorMode=serve
+          helm lint --strict examples/k3d/chart "${args[@]}" --set collectorMode=serve \
+            --set-string telemetry.otlpEndpoint=https://collector.example/v1/metrics \
+            --set-string telemetry.headersSecret=otlp-headers
           helm lint --strict examples/k3d/chart "${args[@]}" --set alertWebhookSecret=alert-webhook
           helm lint --strict examples/k3d/chart "${args[@]}" --set bundledGrafana=false
           helm lint --strict examples/k3d/chart "${args[@]}" --set bundledPostgres=false

@@ -98,15 +98,17 @@ Depends on milestone 1 evidence.
   integration, and examples for existing Argo CD or Flux.
 - Long-running collector (Deployment with an internal schedule) that keeps its
   installation token in memory, so conditional requests can save rate limit.
-  Never persist tokens.
+  Never persist tokens. Implemented with health probes and chart mode; validate
+  repeat-scan conditional hits in the live local cluster before closing this
+  item.
 - [x] Put the organization in alert labels so notifications name it directly
       (one alert instance per organization; verified on k3d).
-- SDK telemetry and scrape/OTLP paths validated against one open backend, in
-  bundled and external modes; exercise self-monitoring alert delivery.
-- Export aggregated findings (compliance counts per control and status, job
-  outcomes and durations) as OTel metrics using `vcs.*`/`cicd.*` semantic
-  conventions where they exist. Bounded labels only; PostgreSQL stays the
-  evidence store.
+- [x] Export bounded collection, compliance, and sampled Actions aggregates as
+  OTel metrics, with a private Prometheus scrape endpoint and optional OTLP/HTTP
+  endpoint. Unit tests cover exposition and a local OTLP receiver; PostgreSQL
+  remains the evidence store ([self-monitoring](self-monitoring.md)).
+- Validate the telemetry path against an open backend, support the bundled and
+  adopter-provided monitoring profiles, and exercise exporter-failure alerting.
 - Optional `otelcol-contrib` example with the GitHub receiver for activity
   metrics and Actions webhook traces, instead of writing that collection.
 - Focused CI checks, dependency updates, vulnerability/secret scanning, SBOM,

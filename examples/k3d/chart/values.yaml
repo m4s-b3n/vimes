@@ -19,10 +19,15 @@ dashboard:
 # Contents of deploy/postgres/reporting-role.sql; used with bundledPostgres.
 reportingSQL: ""
 schedule: "*/30 * * * *"
+interval: 30m
+collectorMode: cronjob
 readBranchMetadata: false
 requestBudget: 400
 conditionalRequests: false
 retention: 720h
+telemetry:
+  otlpEndpoint: ""
+  headersSecret: ""
 # Name of a Secret with key `url`; enables webhook alert delivery in bundled Grafana.
 alertWebhookSecret: ""
 bundledPostgres: true

@@ -57,6 +57,11 @@ permissions, support, licenses, and advisories at implementation time.
 
 - [OTel Go instrumentation](https://opentelemetry.io/docs/languages/go/instrumentation/):
   SDK instrumentation and export; verify each signal/exporter's stability.
+- [OTel metrics SDK](https://opentelemetry.io/docs/specs/otel/metrics/),
+  [Prometheus exporter](https://github.com/open-telemetry/opentelemetry-go-contrib/tree/main/exporters/prometheus),
+  and [OTLP exporter](https://github.com/open-telemetry/opentelemetry-go/tree/main/exporters/otlp/otlpmetric/otlpmetrichttp):
+  metric instruments, Prometheus scrape output, and OTLP/HTTP export. Checked
+  2026-12-15 against the Go module versions selected in `go.mod`.
 - [Collector internal telemetry](https://opentelemetry.io/docs/collector/internal-telemetry/):
   monitor the telemetry pipeline itself rather than treating successful startup
   as proof of delivery.

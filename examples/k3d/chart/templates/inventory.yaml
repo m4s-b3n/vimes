@@ -5,6 +5,7 @@
     spec:
 {{ include "vimes-local.collectorPod" . }}
 {{- end }}
+{{- if eq .Values.collectorMode "cronjob" }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -27,6 +28,7 @@ spec:
   jobTemplate:
     spec:
 {{ include "vimes-local.collectionJob" . | indent 4 }}
+{{- end }}
 {{- define "vimes-local.collectorPod" }}
       automountServiceAccountToken: false
       restartPolicy: Never

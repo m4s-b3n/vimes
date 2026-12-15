@@ -14,11 +14,20 @@ data:
     collection:
       requestBudget: {{ .Values.requestBudget | int }}
       timeout: 3m
+      interval: {{ .Values.interval | quote }}
       readBranchMetadata: {{ .Values.readBranchMetadata }}
       conditionalRequests: {{ .Values.conditionalRequests }}
     storage:
       databaseURLFile: /database/url
       retention: {{ .Values.retention | quote }}
+    {{- if .Values.telemetry.otlpEndpoint }}
+    telemetry:
+      otlp:
+        endpoint: {{ .Values.telemetry.otlpEndpoint | quote }}
+        {{- if .Values.telemetry.headersSecret }}
+        headersFile: /telemetry/headers
+        {{- end }}
+    {{- end }}
 {{- if .Values.bundledPostgres }}
 ---
 apiVersion: v1

@@ -35,6 +35,15 @@ func NewResponseCache(entries map[string]CachedResponse) *ResponseCache {
 	return &ResponseCache{entries: entries, updated: map[string]CachedResponse{}, touched: map[string]struct{}{}}
 }
 
+// ResetSweep clears per-collection counters while retaining response validators.
+func (c *ResponseCache) ResetSweep() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.updated = map[string]CachedResponse{}
+	c.touched = map[string]struct{}{}
+	c.hits = 0
+}
+
 // Updated returns new or refreshed entries to persist.
 func (c *ResponseCache) Updated() map[string]CachedResponse {
 	c.mu.Lock()

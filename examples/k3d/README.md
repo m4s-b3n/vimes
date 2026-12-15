@@ -33,6 +33,21 @@ Add `--read-branch-metadata` only if the App has **Contents: read**.
 It lets Vimes confirm an unprotected branch without interpreting a GitHub
 404 as proof that protection is absent.
 
+To try the long-running collector instead of the default CronJob, add
+`--collector-mode serve --conditional-requests`. This creates a single-replica
+Deployment that scans immediately and then follows `collection.interval`
+(default 30m; use `--interval 1m` for a disposable local check). Enable
+`conditionalRequests: true` in its configuration to reuse ETags with the
+in-memory installation token between scans. The Deployment exposes only
+private cluster health probes (`/livez`, `/readyz`, `/healthz`).
+
+The Deployment also serves private Prometheus-format OTel metrics at `/metrics`.
+To export metrics to an OTLP/HTTP receiver, add
+`--otlp-endpoint https://collector.example:4318/v1/metrics`. For a receiver
+requiring headers, put `Header-Name=value` lines in a local file and pass
+`--otlp-headers-file FILE`; the launcher creates a Kubernetes Secret and mounts
+it read-only. Do not put credentials in the endpoint or command history.
+
 ## Open the dashboard
 
 Run the two commands printed by the launcher. The first reveals the generated
@@ -41,13 +56,13 @@ Sign in as `admin`. The home page is the **Overview**: colored tiles for the
 most important numbers, then charts. Click a tile to open its dashboard.
 Every dashboard has an **Organization** selector and a **Vimes dashboards** menu.
 
-| Dashboard | What to demo |
-| --- | --- |
-| [Overview](http://localhost:3000/d/vimes-overview) | One look: active repos, % confirmed protected, unknown, offline runners, job failure rate, scan age |
-| [Default branch protection](http://localhost:3000/d/vimes-compliance) | Pass, fail, unknown, and archived; findings with reasons, visible rulesets, and Actions settings |
-| [Actions and runners](http://localhost:3000/d/vimes-actions) | Runner status and group access, sampled workflow job wait and duration, links to failed jobs on GitHub |
-| [Collection health](http://localhost:3000/d/vimes-health) | Scan state and freshness, GitHub requests, rate limit, collector CPU/memory, database size, evidence gaps |
-| [GitHub inventory](http://localhost:3000/d/vimes-github-inventory) | App-visible repository population and history |
+| Dashboard                                                             | What to demo                                                                                              |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [Overview](http://localhost:3000/d/vimes-overview)                    | One look: active repos, % confirmed protected, unknown, offline runners, job failure rate, scan age       |
+| [Default branch protection](http://localhost:3000/d/vimes-compliance) | Pass, fail, unknown, and archived; findings with reasons, visible rulesets, and Actions settings          |
+| [Actions and runners](http://localhost:3000/d/vimes-actions)          | Runner status and group access, sampled workflow job wait and duration, links to failed jobs on GitHub    |
+| [Collection health](http://localhost:3000/d/vimes-health)             | Scan state and freshness, GitHub requests, rate limit, collector CPU/memory, database size, evidence gaps |
+| [GitHub inventory](http://localhost:3000/d/vimes-github-inventory)    | App-visible repository population and history                                                             |
 
 Choose **Last 30 days** on Actions if the organization runs workflows infrequently.
 Jobs come from at most five recent runs per repository per scan, including
@@ -70,7 +85,7 @@ After changing code, dashboards, or flags, upgrade in place. The launcher
 rebuilds the image, keeps the data, and runs a new initial scan.
 
 ```sh
-bash examples/k3d/up.sh --upgrade \
+bash examples/k3d/up.sh --upgrade --collector-mode serve \
   --org YOUR_ORG --app-id "$GITHUB_APP_ID" --key-file "$GITHUB_APP_KEY_PATH" \
   --kubeconfig .local/vimes-k3d/kubeconfig
 ```
@@ -78,13 +93,20 @@ bash examples/k3d/up.sh --upgrade \
 If running in a remote VS Code devcontainer, forward port `3000` to your
 machine from the **Ports** panel and use the local port shown there.
 
-If startup fails, check the Job's pod using the same kubeconfig:
+If CronJob startup fails, check the Job's pod using the same kubeconfig:
 
 ```sh
 kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes get pods
 kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes describe job/collect-initial-1
 kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes logs job/collect-initial-1 -c migrate
 kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes logs job/collect-initial-1 -c collect
+```
+
+In `serve` mode, inspect the Deployment and its init/collector logs:
+
+```sh
+kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes get pods
+kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes logs deployment/collector -c collector
 ```
 
 Treat the dashboards and any diagnostic logs as private. This example is for
@@ -99,10 +121,10 @@ These are Helm values, not options for the bundled launcher. Install into
 a separate namespace; don't switch a running bundled installation
 in place, because Helm would remove the bundled workloads and their data.
 
-| Value | What to provide before installing |
-| --- | --- |
-| `bundledPostgres: false` | A database owned by a non-superuser role. Supply the `inventory-database` Secret (`url`, verified TLS) and `postgres-ca` ConfigMap (`ca.crt`). The collector Job runs `migrate` on every scan. After the first scan, run [reporting-role.sql](../../deploy/postgres/reporting-role.sql) as the owner role, which needs `CREATEROLE` (usage is in the file header). Set `reporting.host` (and `database`, `user`) and the `grafana-reporting` Secret (`password`). |
-| `bundledGrafana: false` | The chart publishes ConfigMaps for the [Grafana chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana) sidecars: `grafana_datasource`, `grafana_alert`, and `grafana_dashboard` (folder annotation `grafana_folder: Vimes`). See the values below. |
+| Value                    | What to provide before installing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bundledPostgres: false` | A database owned by a non-superuser role. Supply the `inventory-database` Secret (`url`, verified TLS) and `postgres-ca` ConfigMap (`ca.crt`). CronJob mode runs `migrate` on every scan; serve mode runs it in the Deployment init container. After the first scan, run [reporting-role.sql](../../deploy/postgres/reporting-role.sql) as the owner role, which needs `CREATEROLE` (usage is in the file header). Set `reporting.host` (and `database`, `user`) and the `grafana-reporting` Secret (`password`). |
+| `bundledGrafana: false`  | The chart publishes ConfigMaps for the [Grafana chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana) sidecars: `grafana_datasource`, `grafana_alert`, and `grafana_dashboard` (folder annotation `grafana_folder: Vimes`). See the values below.                                                                                                                                                                                                                                     |
 
 Both modes still need the `github-app` Secret (`key.pem`). Bundled Grafana
 also needs `grafana-login` (`password`). For bundled PostgreSQL, see the Secret
@@ -119,16 +141,21 @@ env:
   VIMES_GRAFANA_DB_CA_FILE: /ca/ca.crt
 envValueFrom:
   VIMES_GRAFANA_DB_PASSWORD:
-    secretKeyRef: {name: grafana-reporting, key: password}
+    secretKeyRef: { name: grafana-reporting, key: password }
 extraConfigmapMounts:
-  - {name: postgres-ca, configMap: postgres-ca, mountPath: /ca, readOnly: true}
+  - {
+      name: postgres-ca,
+      configMap: postgres-ca,
+      mountPath: /ca,
+      readOnly: true,
+    }
 sidecar:
   dashboards:
     enabled: true
     folderAnnotation: grafana_folder
-    provider: {foldersFromFilesStructure: true}
-  datasources: {enabled: true}
-  alerts: {enabled: true}
+    provider: { foldersFromFilesStructure: true }
+  datasources: { enabled: true }
+  alerts: { enabled: true }
 ```
 
 ```sh

@@ -28,6 +28,7 @@ func TestLoadAppliesDefaultsAndStableDigest(t *testing.T) {
 		t.Fatal(err)
 	}
 	if config.Collection.RequestBudget != 400 || config.Collection.Timeout.Duration != 3*time.Minute ||
+		config.Collection.Interval.Duration != 30*time.Minute ||
 		config.Collection.ConditionalRequests || config.Storage.Retention.Duration != 720*time.Hour {
 		t.Fatalf("defaults not applied: %+v", config)
 	}
@@ -37,6 +38,46 @@ func TestLoadAppliesDefaultsAndStableDigest(t *testing.T) {
 	}
 	if config.Digest() != explicit.Digest() || !strings.HasPrefix(config.Digest(), "sha256:") {
 		t.Fatalf("equivalent bundles must share a digest: %s != %s", config.Digest(), explicit.Digest())
+	}
+}
+
+func TestLoadRejectsServeIntervalOutsideBounds(t *testing.T) {
+	for _, interval := range []string{"30s", "25h"} {
+		_, err := Load(strings.NewReader(valid + "collection: {interval: " + interval + "}\n"))
+		if err == nil || !strings.Contains(err.Error(), "collection.interval") {
+			t.Errorf("interval %s: error = %v, want collection.interval validation", interval, err)
+		}
+	}
+}
+
+func TestLoadValidatesOTLPEndpointAndHeadersFile(t *testing.T) {
+	input := valid + `telemetry:
+  otlp:
+    endpoint: https://collector.example/v1/metrics
+    headersFile: /secrets/otlp/headers
+`
+	config, err := Load(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.Telemetry.OTLP.Endpoint != "https://collector.example/v1/metrics" ||
+		config.Telemetry.OTLP.HeadersFile != "/secrets/otlp/headers" {
+		t.Fatalf("OTLP settings not loaded: %+v", config.Telemetry.OTLP)
+	}
+	for _, invalid := range []string{
+		"not-a-url",
+		"https://user:password@collector.example/v1/metrics",
+		"https://collector.example/v1/metrics?token=secret",
+	} {
+		t.Run(invalid, func(t *testing.T) {
+			bundle := valid + "telemetry:\n  otlp:\n    endpoint: " + invalid + "\n"
+			if _, err := Load(strings.NewReader(bundle)); err == nil {
+				t.Fatal("expected endpoint validation error")
+			}
+		})
+	}
+	if _, err := Load(strings.NewReader(valid + "telemetry:\n  otlp:\n    headersFile: relative/headers\n")); err == nil {
+		t.Fatal("expected headers file path validation error")
 	}
 }
 

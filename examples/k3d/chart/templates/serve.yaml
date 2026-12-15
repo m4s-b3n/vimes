@@ -1,0 +1,193 @@
+{{- if eq .Values.collectorMode "serve" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: collector
+spec:
+  type: ClusterIP
+  selector:
+    app: vimes-local-collector
+  ports:
+    - name: health
+      port: 8080
+      targetPort: health
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collector
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vimes-local-collector
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+      labels:
+        app: vimes-local-collector
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        {{- if .Values.bundledPostgres }}
+        - name: wait-postgres
+          image: {{ .Values.images.postgres | quote }}
+          command: [sh, -ec, "until pg_isready -q -h postgres -U postgres -d vimes; do sleep 2; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+        {{- end }}
+        - name: migrate
+          image: {{ .Values.images.vimes | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          args: [migrate, --config, /etc/vimes/vimes.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: vimes-config
+              mountPath: /etc/vimes
+              readOnly: true
+            - name: database
+              mountPath: /database
+              readOnly: true
+            - name: ca
+              mountPath: /ca
+              readOnly: true
+        {{- if .Values.bundledPostgres }}
+        - name: grant-reporting
+          image: {{ .Values.images.postgres | quote }}
+          command: [psql, "-X", "-v", ON_ERROR_STOP=1, "-f", /config/reporting.sql]
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGDATABASE
+              value: vimes
+            - name: PGUSER
+              value: postgres
+            - name: PGSSLMODE
+              value: verify-full
+            - name: PGSSLROOTCERT
+              value: /ca/ca.crt
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-admin
+                  key: password
+            - name: REPORTING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-reporting
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: ca
+              mountPath: /ca
+              readOnly: true
+            - name: postgres-config
+              mountPath: /config
+              readOnly: true
+        {{- end }}
+      containers:
+        - name: collector
+          image: {{ .Values.images.vimes | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          args: [serve, --config, /etc/vimes/vimes.yaml, --listen, ":8080"]
+          ports:
+            - name: health
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: health
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: health
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: vimes-config
+              mountPath: /etc/vimes
+              readOnly: true
+            - name: app
+              mountPath: /app
+              readOnly: true
+            - name: database
+              mountPath: /database
+              readOnly: true
+            - name: ca
+              mountPath: /ca
+              readOnly: true
+            {{- if .Values.telemetry.headersSecret }}
+            - name: otlp-headers
+              mountPath: /telemetry
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: vimes-config
+          configMap:
+            name: vimes-config
+        - name: app
+          secret:
+            secretName: github-app
+            defaultMode: 0440
+        - name: database
+          secret:
+            secretName: inventory-database
+            defaultMode: 0440
+        - name: ca
+          configMap:
+            name: postgres-ca
+        {{- if .Values.telemetry.headersSecret }}
+        - name: otlp-headers
+          secret:
+            secretName: {{ .Values.telemetry.headersSecret }}
+            items:
+              - key: headers
+                path: headers
+            defaultMode: 0440
+        {{- end }}
+        {{- if .Values.bundledPostgres }}
+        - name: postgres-config
+          configMap:
+            name: postgres-config
+        {{- end }}
+{{- end }}

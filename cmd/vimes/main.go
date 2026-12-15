@@ -9,9 +9,11 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/signal"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/m4s-b3n/vimes/internal/baseline"
@@ -25,7 +27,7 @@ const inventorySchema = "vimes.github.inventory.v1alpha1"
 const defaultObservationRetention = 30 * 24 * time.Hour
 
 const usage = `usage:
-  vimes {validate|migrate|collect} --config FILE
+  vimes {validate|migrate|collect|serve} --config FILE
   vimes findings --config FILE [--repository NAME]
   vimes evaluate --config FILE --facts FINDINGS_FILE
   vimes {inventory|snapshot} [--org ORGANIZATION] [--app-id ID] [--key-file PATH] [--database-url-file PATH]`
@@ -40,18 +42,20 @@ type inventoryDocument struct {
 }
 
 func main() {
-	if err := run(context.Background(), os.Args[1:], os.Stdout, os.Stderr, os.LookupEnv); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.LookupEnv); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv func(string) (string, bool)) (runErr error) {
-	if len(args) == 0 || !slices.Contains([]string{"inventory", "snapshot", "migrate", "collect", "validate", "findings", "evaluate"}, args[0]) {
+	if len(args) == 0 || !slices.Contains([]string{"inventory", "snapshot", "migrate", "collect", "serve", "validate", "findings", "evaluate"}, args[0]) {
 		return errors.New(usage)
 	}
 	command := args[0]
-	if slices.Contains([]string{"validate", "collect", "findings", "evaluate"}, command) {
+	if slices.Contains([]string{"validate", "collect", "serve", "findings", "evaluate"}, command) {
 		return runWithConfig(ctx, command, args[1:], out, errOut)
 	}
 
@@ -182,6 +186,10 @@ func runWithConfig(ctx context.Context, command string, args []string, out, errO
 	if command == "findings" {
 		flags.StringVar(&repository, "repository", "", "only this repository (full or short name)")
 	}
+	var listenAddress string
+	if command == "serve" {
+		flags.StringVar(&listenAddress, "listen", ":8080", "private HTTP health-listener address")
+	}
 	if command == "evaluate" {
 		flags.StringVar(&factsPath, "facts", "", "findings document exported by 'vimes findings'")
 	}
@@ -224,6 +232,9 @@ func runWithConfig(ctx context.Context, command string, args []string, out, errO
 		return err
 	}
 	defer closeDatabase(db, &runErr)
+	if command == "serve" {
+		return serve(ctx, db, bundle, listenAddress, out)
+	}
 	if command == "findings" {
 		report, ok, err := db.LatestPublishedReport(ctx, bundle.GitHub.Organization)
 		if err != nil {
@@ -267,7 +278,11 @@ func writeJSON(out io.Writer, value any) error {
 	return encoder.Encode(value)
 }
 
-func collect(ctx context.Context, db *storage.Database, bundle config.Configuration, out io.Writer) (runErr error) {
+func collect(ctx context.Context, db *storage.Database, bundle config.Configuration, out io.Writer) error {
+	return collectWithClient(ctx, db, bundle, out, nil, nil)
+}
+
+func collectWithClient(ctx context.Context, db *storage.Database, bundle config.Configuration, out io.Writer, sharedClient *githubclient.Client, sharedCache *githubclient.ResponseCache) (runErr error) {
 	logger := slog.New(slog.NewJSONHandler(out, nil))
 	organization := bundle.GitHub.Organization
 	retention := bundle.Storage.Retention.Duration
@@ -281,11 +296,16 @@ func collect(ctx context.Context, db *storage.Database, bundle config.Configurat
 	}
 	var cache *githubclient.ResponseCache
 	if bundle.Collection.ConditionalRequests {
-		entries, err := db.LoadResponseCache(ctx, organization, retention)
-		if err != nil {
-			return err
+		cache = sharedCache
+		if cache == nil {
+			entries, err := db.LoadResponseCache(ctx, organization, retention)
+			if err != nil {
+				return err
+			}
+			cache = githubclient.NewResponseCache(entries)
+		} else {
+			cache.ResetSweep()
 		}
-		cache = githubclient.NewResponseCache(entries)
 	}
 	id, err := db.StartInsights(ctx, organization, retention)
 	if err != nil {
@@ -293,7 +313,8 @@ func collect(ctx context.Context, db *storage.Database, bundle config.Configurat
 	}
 	state := "failed"
 	report := insights.Report{ConfigDigest: bundle.Digest()}
-	var client *githubclient.Client
+	client := sharedClient
+	ownsClient := client == nil
 	defer func() {
 		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
@@ -318,21 +339,27 @@ func collect(ctx context.Context, db *storage.Database, bundle config.Configurat
 			"repositories", len(report.Repositories), "jobs", len(report.Jobs), "requests", report.Requests,
 			"conditional_hits", report.ConditionalHits, "carried_forward", report.CarriedForward,
 			"config_digest", report.ConfigDigest)
+		if ownsClient && client != nil {
+			client.Close()
+		}
 	}()
 	sweep, cancel := context.WithTimeout(ctx, bundle.Collection.Timeout.Duration)
 	defer cancel()
-	client, err = githubclient.New(sweep, githubclient.Config{
-		RequestBudget:      bundle.Collection.RequestBudget,
-		ReadBranchMetadata: bundle.Collection.ReadBranchMetadata,
-		AppID:              bundle.GitHub.App.ID,
-		Organization:       organization,
-		PrivateKeyPath:     bundle.GitHub.App.PrivateKeyFile,
-		Cache:              cache,
-	})
-	if err != nil {
-		return err
+	if ownsClient {
+		client, err = githubclient.New(sweep, githubclient.Config{
+			RequestBudget:      bundle.Collection.RequestBudget,
+			ReadBranchMetadata: bundle.Collection.ReadBranchMetadata,
+			AppID:              bundle.GitHub.App.ID,
+			Organization:       organization,
+			PrivateKeyPath:     bundle.GitHub.App.PrivateKeyFile,
+			Cache:              cache,
+		})
+		if err != nil {
+			return err
+		}
+	} else {
+		client.ResetRequestBudget(bundle.Collection.RequestBudget)
 	}
-	defer client.Close()
 	snapshot, err := client.CollectInsights(sweep, bundle.Collection.ReadBranchMetadata, previous.LastCollected())
 	if err != nil {
 		return err

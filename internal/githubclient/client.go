@@ -171,6 +171,14 @@ func (c *Client) Close() {
 	}
 }
 
+// ResetRequestBudget starts a fresh per-collection budget while retaining
+// the installation transport and its in-memory token cache.
+func (c *Client) ResetRequestBudget(limit int) {
+	if c.budget != nil {
+		c.budget.reset(limit)
+	}
+}
+
 func stringPointer(value string) *string {
 	return &value
 }

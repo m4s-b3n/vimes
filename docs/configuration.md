@@ -21,11 +21,16 @@ github:
 collection:
   requestBudget: 400 # hard cap on GitHub requests per scan
   timeout: 3m
+  interval: 30m # vimes serve only; used by the Deployment scheduling loop
   readBranchMetadata: false # true only with Contents: read
   conditionalRequests: false # see note below
 storage:
   databaseURLFile: /var/run/secrets/vimes/database/url
   retention: 720h
+telemetry:
+  otlp:
+    endpoint: https://otel-collector.example:4318/v1/metrics
+    headersFile: /var/run/secrets/vimes/otlp/headers # optional
 ```
 
 Validate offline before deploying (no network, no secret files read):
@@ -46,10 +51,59 @@ repositories first.
 
 `conditionalRequests` caches ETags and sends `If-None-Match`. GitHub ETags
 vary by access token (`Vary: Authorization`). Each scheduled scan mints a new
-installation token, so cross-scan `304 Not Modified` answers do not happen
-today. Checked live 2026-12-15: the same token got 304; a new token got 200 with
-a different ETag. Keep it off until the collector reuses tokens across scans.
+installation token in CronJob mode, so cross-scan `304 Not Modified` answers
+do not happen there. `vimes serve` reuses one GitHub client and its
+short-lived installation token in memory across scans; set `conditionalRequests`
+to `true` in that mode. Tokens are never persisted. Checked live 2026-12-15:
+the same token got 304; a new token got 200 with a different ETag.
 See [GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests).
+
+### Long-running collector mode
+
+The local chart defaults to a CronJob. Select `collectorMode: serve` to run a
+single-replica Deployment with an internal schedule. The process collects
+immediately on startup, then repeats using `collection.interval` (default
+`30m`). It retains the GitHub App installation token only in process memory;
+restarts mint a new token. `--listen` defaults to `:8080` and serves:
+
+| Endpoint   | Meaning                                                            |
+| ---------- | ------------------------------------------------------------------ |
+| `/livez`   | Process is alive; does not depend on GitHub or PostgreSQL          |
+| `/readyz`  | At least one successful scan has completed and PostgreSQL responds |
+| `/healthz` | Last successful scan time and whether the last attempt failed      |
+
+These are operational endpoints, not an authenticated user API. Keep the
+Service private to the cluster; do not expose it through public ingress.
+Readiness deliberately remains true after later failed attempts if an earlier
+scan succeeded. The health payload exposes only timestamps and a failure bit;
+details go to structured logs and stored collection state.
+
+```sh
+bash examples/k3d/up.sh --collector-mode serve \
+  --org YOUR_ORG --app-id "$GITHUB_APP_ID" --key-file "$GITHUB_APP_KEY_PATH" \
+  --kubeconfig .local/vimes-k3d/kubeconfig
+```
+
+In serve mode, the Deployment applies migrations and provisions the bundled
+read-only Grafana role before starting collection. The chart keeps one replica
+to avoid duplicate polling; leader election is not implemented.
+
+The private `/metrics` endpoint exposes Prometheus-format OTel metrics.
+Optionally configure OTLP/HTTP metric export with the `telemetry.otlp` fields
+shown above. `endpoint` is the complete metrics URL; `headersFile` is an
+optional mounted file with one `Header-Name=value` per line (blank lines and
+lines beginning with `#` are ignored). Keep credentials in the referenced
+file, not in the configuration bundle. OTLP export is best-effort at runtime;
+export errors are reported by OTel diagnostics and do not stop collection.
+Metrics use bounded dimensions and aggregate compliance and sampled job data;
+PostgreSQL remains the source of evidence.
+
+In the local Helm chart, set `telemetry.otlpEndpoint` and optionally
+`telemetry.headersSecret`. The Secret must contain a `headers` key. The
+`examples/k3d/up.sh` wrapper accepts `--otlp-endpoint URL` and
+`--otlp-headers-file FILE`; the file is stored in the `otlp-headers` Kubernetes
+Secret and mounted read-only only in serve mode. No OTLP exporter is configured
+for CronJob mode.
 
 ## Implemented: policy baseline
 

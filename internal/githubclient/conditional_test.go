@@ -40,6 +40,40 @@ func TestConditionalTransportReplaysNotModified(t *testing.T) {
 	}
 }
 
+func TestResponseCacheResetsPerCollectionButRetainsValidators(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Header.Get("If-None-Match") == `"v1"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("ETag", `"v1"`)
+		io.WriteString(w, `{"ok":true}`)
+	}))
+	defer server.Close()
+	cache := NewResponseCache(nil)
+	client := &http.Client{Transport: cache.Transport(http.DefaultTransport)}
+	get := func() {
+		t.Helper()
+		response, err := client.Get(server.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+	}
+	get()
+	if cache.Hits() != 0 || len(cache.Updated()) != 1 {
+		t.Fatalf("first collection: hits=%d updates=%d", cache.Hits(), len(cache.Updated()))
+	}
+	cache.ResetSweep()
+	get()
+	if calls != 2 || cache.Hits() != 1 || len(cache.Updated()) != 0 || len(cache.Touched()) != 1 {
+		t.Fatalf("second collection: calls=%d hits=%d updates=%d touched=%d",
+			calls, cache.Hits(), len(cache.Updated()), len(cache.Touched()))
+	}
+}
+
 func TestPrioritizeStalestPutsUncollectedFirst(t *testing.T) {
 	now := time.Now()
 	repositories := []Repository{{FullName: "o/new-old"}, {FullName: "o/fresh"}, {FullName: "o/never"}, {FullName: "o/stale"}}

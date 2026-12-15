@@ -50,6 +50,13 @@ func (d *Database) Close() error {
 	return d.db.Close()
 }
 
+func (d *Database) Ping(ctx context.Context) error {
+	if err := d.db.PingContext(ctx); err != nil {
+		return fmt.Errorf("ping database: %w", err)
+	}
+	return nil
+}
+
 func Migrate(ctx context.Context, db *Database) error {
 	goose.SetBaseFS(migrationFiles)
 	if err := goose.SetDialect("postgres"); err != nil {

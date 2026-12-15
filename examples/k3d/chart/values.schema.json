@@ -75,21 +75,66 @@
             "minLength": 1
           }
         },
-        "required": [
-          "alertWebhookSecret"
-        ]
+        "required": ["alertWebhookSecret"]
       },
       "then": {
         "properties": {
           "dashboard": {
-            "required": [
-              "webhook"
-            ],
+            "required": ["webhook"],
             "properties": {
               "webhook": {
                 "minLength": 1
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "telemetry": {
+            "properties": {
+              "otlpEndpoint": {
+                "minLength": 1
+              }
+            },
+            "required": ["otlpEndpoint"]
+          }
+        },
+        "required": ["telemetry"]
+      },
+      "then": {
+        "properties": {
+          "collectorMode": {
+            "const": "serve"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "telemetry": {
+            "properties": {
+              "headersSecret": {
+                "minLength": 1
+              }
+            },
+            "required": ["headersSecret"]
+          }
+        },
+        "required": ["telemetry"]
+      },
+      "then": {
+        "properties": {
+          "telemetry": {
+            "properties": {
+              "otlpEndpoint": {
+                "minLength": 1
+              }
+            },
+            "required": ["otlpEndpoint"]
           }
         }
       }
@@ -107,6 +152,26 @@
     "schedule": {
       "type": "string",
       "minLength": 1
+    },
+    "interval": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(s|m|h)$"
+    },
+    "collectorMode": {
+      "enum": ["cronjob", "serve"]
+    },
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "otlpEndpoint": {
+          "type": "string"
+        },
+        "headersSecret": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"
+        }
+      }
     },
     "requestBudget": {
       "type": "integer",
@@ -131,11 +196,7 @@
       "type": "string"
     },
     "imagePullPolicy": {
-      "enum": [
-        "Always",
-        "IfNotPresent",
-        "Never"
-      ]
+      "enum": ["Always", "IfNotPresent", "Never"]
     },
     "bundledPostgres": {
       "type": "boolean"
@@ -149,11 +210,7 @@
     "reporting": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "host",
-        "database",
-        "user"
-      ],
+      "required": ["host", "database", "user"],
       "properties": {
         "host": {
           "type": "string",
@@ -172,11 +229,7 @@
     "images": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "vimes",
-        "postgres",
-        "grafana"
-      ],
+      "required": ["vimes", "postgres", "grafana"],
       "properties": {
         "vimes": {
           "type": "string",

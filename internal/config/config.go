@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -39,6 +40,7 @@ type Configuration struct {
 	Collection Collection    `yaml:"collection" json:"collection"`
 	Storage    Storage       `yaml:"storage" json:"storage"`
 	Policy     baseline.Spec `yaml:"policy" json:"policy,omitzero"`
+	Telemetry  Telemetry     `yaml:"telemetry" json:"telemetry,omitzero"`
 }
 
 type GitHub struct {
@@ -54,6 +56,7 @@ type App struct {
 type Collection struct {
 	RequestBudget       int      `yaml:"requestBudget" json:"requestBudget"`
 	Timeout             Duration `yaml:"timeout" json:"timeout"`
+	Interval            Duration `yaml:"interval" json:"interval"`
 	ReadBranchMetadata  bool     `yaml:"readBranchMetadata" json:"readBranchMetadata"`
 	ConditionalRequests bool     `yaml:"conditionalRequests" json:"conditionalRequests"`
 }
@@ -61,6 +64,15 @@ type Collection struct {
 type Storage struct {
 	DatabaseURLFile string   `yaml:"databaseURLFile" json:"databaseURLFile"`
 	Retention       Duration `yaml:"retention" json:"retention"`
+}
+
+type Telemetry struct {
+	OTLP OTLP `yaml:"otlp" json:"otlp"`
+}
+
+type OTLP struct {
+	Endpoint    string `yaml:"endpoint" json:"endpoint"`
+	HeadersFile string `yaml:"headersFile" json:"headersFile"`
 }
 
 // Duration accepts Go duration strings such as "3m" or "720h".
@@ -137,6 +149,9 @@ func (c *Configuration) applyDefaults() {
 	if c.Collection.Timeout.Duration == 0 {
 		c.Collection.Timeout.Duration = 3 * time.Minute
 	}
+	if c.Collection.Interval.Duration == 0 {
+		c.Collection.Interval.Duration = 30 * time.Minute
+	}
 	if c.Storage.Retention.Duration == 0 {
 		c.Storage.Retention.Duration = 30 * 24 * time.Hour
 	}
@@ -167,8 +182,26 @@ func (c Configuration) Validate() error {
 	if c.Collection.Timeout.Duration < 30*time.Second || c.Collection.Timeout.Duration > 30*time.Minute {
 		add("collection.timeout", "must be between 30s and 30m")
 	}
+	if c.Collection.Interval.Duration < time.Minute || c.Collection.Interval.Duration > 24*time.Hour {
+		add("collection.interval", "must be between 1m and 24h")
+	}
 	if c.Storage.Retention.Duration < time.Hour || c.Storage.Retention.Duration > 366*24*time.Hour {
 		add("storage.retention", "must be between 1h and 8784h")
+	}
+	if endpoint := strings.TrimSpace(c.Telemetry.OTLP.Endpoint); endpoint != "" {
+		parsed, err := url.Parse(endpoint)
+		if err != nil || parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") ||
+			parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+			add("telemetry.otlp.endpoint", "must be an absolute http(s) URL without user info, query, or fragment")
+		}
+	} else if c.Telemetry.OTLP.HeadersFile != "" {
+		add("telemetry.otlp.headersFile", "requires telemetry.otlp.endpoint")
+	}
+	if c.Telemetry.OTLP.HeadersFile != "" {
+		if strings.ContainsAny(c.Telemetry.OTLP.HeadersFile, "\n\r") ||
+			!filepath.IsAbs(c.Telemetry.OTLP.HeadersFile) || filepath.Clean(c.Telemetry.OTLP.HeadersFile) != c.Telemetry.OTLP.HeadersFile {
+			add("telemetry.otlp.headersFile", "must be a clean absolute file path")
+		}
 	}
 	for _, problem := range baseline.Validate(context.Background(), c.Policy) {
 		add(problem.Field, problem.Message)

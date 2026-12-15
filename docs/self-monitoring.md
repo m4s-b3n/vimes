@@ -1,7 +1,36 @@
 # Self-monitoring
 
-Status: accepted requirement; implementation pending.
+Status: foundational collection metrics are implemented; the broader operational
+contract below remains incomplete.
 See [ADR-0009](adr/0009-include-self-monitoring.md).
+
+## Implemented collection telemetry
+
+The `serve` collector exposes Prometheus-format metrics at `/metrics` and can
+optionally export the same OTel metrics over OTLP/HTTP. The chart keeps its
+ClusterIP service private; it is not an authenticated public API. See the
+[configuration contract](configuration.md#long-running-collector-mode) for
+endpoint and mounted-header configuration.
+
+| Metric family | Dimensions |
+| --- | --- |
+| Collection attempts and duration | success/failure outcome |
+| GitHub request count per successful sweep | none |
+| Observed repository count | none |
+| Current compliance findings | control ID and bounded finding status |
+| Sampled Actions jobs and duration | bounded job conclusion |
+| Last successful collection timestamp | none |
+
+Repository names, job IDs, URLs, and arbitrary messages are not metric
+dimensions. Metrics are aggregates of the latest published report, not a
+replacement for PostgreSQL evidence. `go test ./internal/telemetry` exercises
+Prometheus exposition and sends OTLP/HTTP to a local test receiver; this does
+not validate a deployed Collector or external backend.
+
+Not implemented yet: process/Go runtime and database metrics, quota/reset
+signals, telemetry-loss metrics, a bundled Collector profile, or telemetry
+dashboards and alert rules for exporter failures. Keep the existing health
+endpoints and structured logs available if an exporter is unavailable.
 
 ## Questions operators must be able to answer
 

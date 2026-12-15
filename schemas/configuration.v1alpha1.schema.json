@@ -53,6 +53,11 @@
           "default": "3m",
           "description": "30s to 30m"
         },
+        "interval": {
+          "$ref": "#/$defs/duration",
+          "default": "30m",
+          "description": "1m to 24h; used by vimes serve"
+        },
         "readBranchMetadata": {
           "type": "boolean",
           "default": false,
@@ -218,6 +223,26 @@
           }
         }
       }
+    },
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "otlp": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "endpoint": {
+              "type": "string",
+              "format": "uri"
+            },
+            "headersFile": {
+              "type": "string",
+              "pattern": "^/"
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -228,7 +253,7 @@
     },
     "duration": {
       "type": "string",
-      "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$"
+      "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|\u00b5s|ms|s|m|h))+$"
     },
     "controlSpec": {
       "type": "object",

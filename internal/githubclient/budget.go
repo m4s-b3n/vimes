@@ -18,6 +18,14 @@ type requestBudget struct {
 	stop bool
 }
 
+func (b *requestBudget) reset(limit int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.left = limit
+	b.used = 0
+	b.stop = false
+}
+
 func (b *requestBudget) RoundTrip(req *http.Request) (*http.Response, error) {
 	for attempt := 0; ; attempt++ {
 		if err := req.Context().Err(); err != nil {
