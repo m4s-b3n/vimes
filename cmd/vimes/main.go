@@ -7,12 +7,14 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/m4s-b3n/vimes/internal/githubclient"
+	"github.com/m4s-b3n/vimes/internal/insights"
 	"github.com/m4s-b3n/vimes/internal/storage"
 )
 
@@ -36,8 +38,8 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv func(string) (string, bool)) (runErr error) {
-	if len(args) == 0 || (args[0] != "inventory" && args[0] != "snapshot" && args[0] != "migrate") {
-		return errors.New("usage: vimes {inventory|snapshot|migrate} [--org ORGANIZATION] [--app-id ID] [--key-file PATH] [--database-url-file PATH]")
+	if len(args) == 0 || (args[0] != "inventory" && args[0] != "snapshot" && args[0] != "migrate" && args[0] != "collect") {
+		return errors.New("usage: vimes {inventory|snapshot|migrate|collect} [--org ORGANIZATION] [--app-id ID] [--key-file PATH] [--database-url-file PATH]")
 	}
 	command := args[0]
 
@@ -47,19 +49,28 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 	appIDValue := flags.String("app-id", envValue(lookupEnv, "GITHUB_APP_ID"), "GitHub App ID")
 	privateKeyPath := flags.String("key-file", envValue(lookupEnv, "GITHUB_APP_KEY_PATH"), "GitHub App private-key file")
 	databaseURLDefault := ""
-	if command == "inventory" || command == "migrate" {
+	if command != "snapshot" {
 		databaseURLDefault = envValue(lookupEnv, "VIMES_DATABASE_URL_FILE")
 	}
 	databaseURLPath := flags.String("database-url-file", databaseURLDefault, "PostgreSQL connection URL file")
 	var retentionValue string
-	if command == "inventory" {
+	if command == "inventory" || command == "collect" {
 		flags.StringVar(&retentionValue, "retention", defaultObservationRetention.String(), "inventory retention duration (default 720h)")
+	}
+	var readBranch bool
+	var requestBudget int
+	if command == "collect" {
+		flags.BoolVar(&readBranch, "read-branch-metadata", false, "use Contents: read to confirm an unprotected branch")
+		flags.IntVar(&requestBudget, "request-budget", 400, "maximum GitHub requests per collection")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected positional arguments: %v", flags.Args())
+	}
+	if command == "collect" && (requestBudget < 1 || requestBudget > 2000) {
+		return errors.New("request budget must be between 1 and 2000")
 	}
 	retentionSet := false
 	flags.Visit(func(parsedFlag *flag.Flag) {
@@ -85,7 +96,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 	}
 	var db *storage.Database
 	retention := defaultObservationRetention
-	if *databaseURLPath != "" && command == "inventory" {
+	if (*databaseURLPath != "" && command == "inventory") || command == "collect" {
 		var err error
 		retention, err = time.ParseDuration(retentionValue)
 		if err != nil || retention <= 0 {
@@ -120,11 +131,17 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 		return errors.New("a positive GitHub App ID is required; set GITHUB_APP_ID or pass --app-id")
 	}
 
-	client, err := githubclient.New(ctx, githubclient.Config{
-		AppID:          appID,
-		Organization:   *organization,
-		PrivateKeyPath: *privateKeyPath,
-	})
+	config := githubclient.Config{
+		RequestBudget:      requestBudget,
+		AppID:              appID,
+		Organization:       *organization,
+		PrivateKeyPath:     *privateKeyPath,
+		ReadBranchMetadata: readBranch,
+	}
+	if command == "collect" {
+		return collect(ctx, db, config, retention, out)
+	}
+	client, err := githubclient.New(ctx, config)
 	if err != nil {
 		return err
 	}
@@ -161,6 +178,56 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 		return fmt.Errorf("write inventory document: %w", err)
 	}
 	return errors.Join(collectionErr, persistenceErr)
+}
+
+func collect(ctx context.Context, db *storage.Database, config githubclient.Config, retention time.Duration, out io.Writer) (runErr error) {
+	logger := slog.New(slog.NewJSONHandler(out, nil))
+	id, err := db.StartInsights(ctx, config.Organization, retention)
+	if err != nil {
+		return err
+	}
+	state := "failed"
+	var report insights.Report
+	defer func() {
+		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		if err := db.FinishInsights(finishCtx, id, state, report); err != nil {
+			runErr = errors.Join(runErr, err)
+			state = "failed"
+		}
+		logger.Info("collection finished", "observation_id", id, "state", state, "repositories", len(report.Repositories), "jobs", len(report.Jobs))
+	}()
+	sweep, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
+	client, err := githubclient.New(sweep, config)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+	snapshot, err := client.CollectInsights(sweep, config.ReadBranchMetadata)
+	if err != nil {
+		return err
+	}
+	report, err = insights.Build(ctx, snapshot)
+	report.Requests = client.RequestsUsed()
+	if err != nil {
+		return err
+	}
+	inventory := githubclient.Inventory{Complete: snapshot.Repositories.Complete, Pages: snapshot.Repositories.Pages}
+	if err := json.Unmarshal(snapshot.Repositories.Data, &inventory.Repositories); err != nil {
+		return fmt.Errorf("decode collected inventory: %w", err)
+	}
+	if err := db.SaveInventory(ctx, config.Organization, snapshot.ObservedAt, inventory, retention); err != nil {
+		return err
+	}
+	if !inventory.Complete {
+		return errors.New("inventory incomplete; check endpoint coverage")
+	}
+	state = "partial"
+	if snapshot.CollectionComplete {
+		state = "complete"
+	}
+	return nil
 }
 
 func envValue(lookupEnv func(string) (string, bool), name string) string {

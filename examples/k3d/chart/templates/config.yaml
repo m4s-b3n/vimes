@@ -1,3 +1,4 @@
+{{- if .Values.bundledPostgres }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,10 +9,16 @@ data:
     hostssl all all all scram-sha-256
   reporting.sql: |
     \getenv reader_password REPORTING_PASSWORD
-    CREATE ROLE vimes_grafana LOGIN PASSWORD :'reader_password';
+    SELECT 'CREATE ROLE vimes_grafana LOGIN'
+    WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vimes_grafana') \gexec
+    ALTER ROLE vimes_grafana PASSWORD :'reader_password';
     REVOKE TEMPORARY ON DATABASE vimes FROM PUBLIC;
     GRANT USAGE ON SCHEMA public TO vimes_grafana;
     GRANT SELECT ON public.vimes_inventory_history, public.vimes_repository_history TO vimes_grafana;
+    GRANT SELECT ON public.vimes_collection_health, public.vimes_endpoint_coverage, public.vimes_compliance,
+      public.vimes_runners, public.vimes_runner_groups, public.vimes_actions_jobs TO vimes_grafana;
+{{- end }}
+{{- if .Values.bundledGrafana }}
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -22,5 +29,14 @@ data:
     {{- required "dashboard.provider is required" .Values.dashboard.provider | nindent 4 }}
   datasource.yaml: |
     {{- required "dashboard.datasource is required" .Values.dashboard.datasource | nindent 4 }}
+  alerting.yaml: |
+    {{- required "dashboard.alerting is required" .Values.dashboard.alerting | nindent 4 }}
   inventory.json: |
     {{- required "dashboard.inventory is required" .Values.dashboard.inventory | nindent 4 }}
+  compliance.json: |
+    {{- required "dashboard.compliance is required" .Values.dashboard.compliance | nindent 4 }}
+  actions.json: |
+    {{- required "dashboard.actions is required" .Values.dashboard.actions | nindent 4 }}
+  health.json: |
+    {{- required "dashboard.health is required" .Values.dashboard.health | nindent 4 }}
+{{- end }}

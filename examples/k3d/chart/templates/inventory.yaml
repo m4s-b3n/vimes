@@ -1,12 +1,33 @@
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: inventory
-spec:
+{{- define "vimes-local.collectionJob" }}
   backoffLimit: 0
   activeDeadlineSeconds: 240
   template:
     spec:
+{{ include "vimes-local.collectorPod" . }}
+{{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: collect-initial-{{ .Release.Revision }}
+spec:
+{{ include "vimes-local.collectionJob" . }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: collect
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+{{ include "vimes-local.collectionJob" . | indent 4 }}
+{{- define "vimes-local.collectorPod" }}
       automountServiceAccountToken: false
       restartPolicy: Never
       securityContext:
@@ -16,6 +37,7 @@ spec:
         fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
+      {{- if .Values.bundledPostgres }}
       initContainers:
         - name: wait-postgres
           image: {{ .Values.images.postgres | quote }}
@@ -62,11 +84,17 @@ spec:
             - name: config
               mountPath: /config
               readOnly: true
+      {{- end }}
       containers:
         - name: inventory
           image: {{ .Values.images.vimes | quote }}
           imagePullPolicy: Never
-          args: [inventory, "--key-file", /app/key.pem, "--database-url-file", /database/url]
+          args:
+            - collect
+            - --key-file=/app/key.pem
+            - --database-url-file=/database/url
+            - {{ printf "--read-branch-metadata=%t" .Values.readBranchMetadata | quote }}
+            - {{ printf "--request-budget=%v" .Values.requestBudget | quote }}
           env:
             - name: GITHUB_ORGANIZATION
               value: {{ required "organization is required" .Values.organization | quote }}
@@ -99,9 +127,12 @@ spec:
           secret:
             secretName: inventory-database
             defaultMode: 0440
+        {{- if .Values.bundledPostgres }}
         - name: config
           configMap:
             name: postgres-config
+        {{- end }}
         - name: ca
           configMap:
             name: postgres-ca
+{{- end }}

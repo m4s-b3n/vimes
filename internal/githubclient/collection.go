@@ -26,6 +26,7 @@ const (
 	EvidenceInvalidResponse EvidenceStatus = "invalid_response"
 	EvidenceNotApplicable   EvidenceStatus = "not_applicable"
 	EvidenceRequestError    EvidenceStatus = "request_error"
+	EvidenceBudgetExhausted EvidenceStatus = "request_budget_exhausted"
 )
 
 const (
@@ -62,6 +63,7 @@ type RunnerGroupAccess struct {
 }
 
 type RepositorySnapshot struct {
+	Branch                 Evidence               `json:"branch,omitzero"`
 	Repository             Repository             `json:"repository"`
 	Runners                Evidence               `json:"runners"`
 	Rulesets               Evidence               `json:"rulesets"`
@@ -91,6 +93,14 @@ type Snapshot struct {
 }
 
 func (c *Client) CollectSnapshot(ctx context.Context) (Snapshot, error) {
+	return c.collectSnapshot(ctx, false)
+}
+
+func (c *Client) CollectInsights(ctx context.Context, readBranchMetadata bool) (Snapshot, error) {
+	return c.collectSnapshot(ctx, readBranchMetadata)
+}
+
+func (c *Client) collectSnapshot(ctx context.Context, readBranchMetadata bool) (Snapshot, error) {
 	inventory, inventoryErr := c.ListInstalledRepositories(ctx)
 	repositoryData, err := json.Marshal(inventory.Repositories)
 	if err != nil {
@@ -123,6 +133,14 @@ func (c *Client) CollectSnapshot(ctx context.Context) (Snapshot, error) {
 	snapshot.RunnerGroupAccess = c.collectRunnerGroupAccess(ctx, snapshot.OrganizationRunnerGroups)
 	for _, repository := range inventory.Repositories {
 		repositorySnapshot := c.collectRepository(ctx, repository)
+		if readBranchMetadata && repository.DefaultBranch != nil && *repository.DefaultBranch != "" &&
+			repositorySnapshot.EffectiveBranchRules.Status == EvidenceAvailable &&
+			repositorySnapshot.LegacyBranchProtection.Status == EvidenceNotFound {
+			owner, name, err := repositoryCoordinates(repository)
+			if err == nil {
+				repositorySnapshot.Branch = c.fetchObject(ctx, "repos/"+url.PathEscape(owner)+"/"+url.PathEscape(name)+"/branches/"+url.PathEscape(*repository.DefaultBranch))
+			}
+		}
 		snapshot.RepositorySnapshots = append(snapshot.RepositorySnapshots, repositorySnapshot)
 	}
 	snapshot.ObservedAt = time.Now().UTC()
@@ -276,7 +294,7 @@ func (c *Client) collectWorkflowJobs(ctx context.Context, repoPath string, evide
 			})
 			continue
 		}
-		endpoint := repoPath + "/actions/runs/" + strconv.FormatInt(*run.ID, 10) + "/jobs"
+		endpoint := repoPath + "/actions/runs/" + strconv.FormatInt(*run.ID, 10) + "/jobs?filter=all"
 		result = append(result, WorkflowJobsEvidence{
 			WorkflowRunID: *run.ID,
 			Jobs:          c.fetchListLimit(ctx, endpoint, "jobs", 100, 0),
@@ -394,6 +412,12 @@ func recordResponse(evidence *Evidence, response *github.Response) {
 }
 
 func statusForError(response *github.Response, err error) EvidenceStatus {
+	if errors.Is(err, errRequestBudget) {
+		return EvidenceBudgetExhausted
+	}
+	if errors.Is(err, errRateBackoff) {
+		return EvidenceRateLimited
+	}
 	status := 0
 	header := http.Header(nil)
 	if response != nil && response.Response != nil {

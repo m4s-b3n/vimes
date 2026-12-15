@@ -19,7 +19,7 @@
   "editable": false,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
-  "links": [],
+  "links": [{"title":"Vimes dashboards","type":"dashboards","tags":["vimes"],"asDropdown":true}],
   "liveNow": false,
   "panels": [
     {

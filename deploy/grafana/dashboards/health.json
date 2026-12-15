@@ -1,0 +1,15 @@
+{
+  "uid": "vimes-health",
+  "title": "Vimes - Collection health",
+  "description": "Scheduled collection every 30 minutes by default. Partial scans preserve available evidence; check coverage rather than treating missing data as zero.",
+  "tags": ["vimes"],
+  "schemaVersion": 41,
+  "refresh": "1m",
+  "time": {"from": "now-24h", "to": "now"},
+  "links": [{"title":"Vimes dashboards","type":"dashboards","tags":["vimes"],"asDropdown":true}],
+  "panels": [
+    {"id":1,"type":"table","title":"Latest attempt and age of latest published scan","gridPos":{"x":0,"y":0,"w":24,"h":7},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT DISTINCT ON (organization) organization, started_at, finished_at, state, duration_seconds, endpoint_pages, min_rate_remaining, round((extract(epoch FROM now() - max(finished_at) FILTER (WHERE state IN ('complete','partial')) OVER (PARTITION BY organization)) / 60)::numeric,1) AS published_age_minutes FROM vimes_collection_health ORDER BY organization, started_at DESC, id DESC"}]},
+    {"id":2,"type":"table","title":"Recent collection attempts","description":"Requests include authentication and retries. The rate limit value is the minimum reported by the sampled endpoints.","gridPos":{"x":0,"y":7,"w":24,"h":9},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT organization, started_at, finished_at, state, duration_seconds, requests, min_rate_remaining FROM vimes_collection_health WHERE $__timeFilter(started_at) ORDER BY started_at DESC LIMIT 100"}]},
+    {"id":3,"type":"table","title":"Latest evidence gaps by source","gridPos":{"x":0,"y":16,"w":24,"h":12},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT organization, scope, source, status, count(*) AS samples FROM vimes_endpoint_coverage WHERE status <> 'available' AND observation_id IN (SELECT DISTINCT ON (organization) id FROM vimes_collection_health WHERE state IN ('complete','partial') ORDER BY organization, started_at DESC, id DESC) GROUP BY organization, scope, source, status ORDER BY organization, source, scope, status"}]}
+  ]
+}

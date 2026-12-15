@@ -3,7 +3,7 @@
 ## Open the inventory dashboard locally
 
 Use the [k3d example](../examples/k3d/README.md) to start PostgreSQL and Grafana,
-run a one-shot inventory using your GitHub App, and port-forward the dashboard.
+collect GitHub evidence with your App, and port-forward the dashboards.
 It is a disposable local example, not a production deployment.
 
 ## Run the CLI without Kubernetes

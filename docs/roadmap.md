@@ -37,25 +37,30 @@ channel. Never ask for secrets in chat or commit them.
 - Prototype implemented: explicit PostgreSQL migrations and optional inventory
   persistence for normalized repository facts, with incomplete-sweep markers
   and a configurable 30-day default retention. Raw snapshots are not stored.
-  A first Grafana dashboard/provisioning source is drafted but not runtime
-  validated. Production roles, scheduled purge, dashboard packaging, and
-  database recovery remain open.
-- Default-branch effective-protection check using inherited active rules,
-  legacy protection, and explicit unavailable evidence.
-- One Actions/runner overview: status/busy, groups/access where available,
-  queue/run metadata; links to logs.
-- Extend durable history to typed settings/runner evidence, then validate
-  restricted reporting roles and package the Grafana dashboards. No
-  Prometheus/Collector dependency for this slice.
-- Publish a runnable local k3d + Helm quick start with pinned images and no
-  default production credentials; recreate config without dashboard clicks.
-- Validate bundled/external PostgreSQL and Grafana, mixed modes, and no
-  duplicate services or external resource ownership.
-- Include self-monitoring metrics, structured logs, dashboards, and alert
-  definitions; test stale collection, DB failure, and unavailable export paths.
+  The local k3d example provisions and runs four Grafana dashboards.
+- Implemented: versioned-in-code default-branch protection baseline using
+  inherited active rules, legacy protection, and explicit unknown findings.
+- Implemented: typed reporting facts for runners and groups, sampled job
+  outcomes and timing, and links to GitHub logs without copying them.
+- Implemented: schema-validated Helm values and initial/scheduled collection
+  with a per-scan request budget and retry/backoff. A separate monitoring stack
+  is not required for the health dashboard. The standalone configuration
+  bundle and resumable/conditional collection remain open.
+- Bundled PostgreSQL/Grafana verified live; adopter-managed chart modes
+  render without creating the disabled services. End-to-end external and
+  mixed-mode validation remains open.
+- Implemented: structured scan logs, request counts, collection health,
+  endpoint coverage, and a Grafana stale-scan rule. Exercise failure
+  scenarios and confirm alert delivery before closing the milestone.
 
 Exit evidence:
 
+- Live k3d run, 2026-12-15: 13 observed repositories; 8 passed the
+  protection-presence check, 1 was confirmed unprotected, and 4 were archived.
+  One repeat scan made 144 GitHub requests and captured 126 sampled jobs.
+  All 11 new panels executed through Grafana; the reporting role could not
+  select the underlying observation table. The stale-scan rule evaluated
+  successfully with fresh data.
 - Counts agree with the installed selection; denied/partial access is visible.
 - Evaluate-only protection cannot pass active-enforcement checks.
 - Restart preserves state; duplicate/late events and attempts are covered by tests.

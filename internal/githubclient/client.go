@@ -16,9 +16,11 @@ import (
 const requestTimeout = 15 * time.Second
 
 type Config struct {
-	AppID          int64
-	Organization   string
-	PrivateKeyPath string
+	RequestBudget      int
+	ReadBranchMetadata bool
+	AppID              int64
+	Organization       string
+	PrivateKeyPath     string
 }
 
 type Client struct {
@@ -26,6 +28,7 @@ type Client struct {
 	api          *github.Client
 	organization string
 	baseHTTP     *http.Transport
+	budget       *requestBudget
 }
 
 type installationRepositoryLister interface {
@@ -50,8 +53,14 @@ func New(ctx context.Context, config Config) (*Client, error) {
 		return nil, errors.New("default HTTP transport is not an *http.Transport")
 	}
 	baseHTTP := defaultTransport.Clone()
+	var transport http.RoundTripper = baseHTTP
+	var budget *requestBudget
+	if config.RequestBudget > 0 {
+		budget = &requestBudget{base: baseHTTP, left: config.RequestBudget}
+		transport = budget
+	}
 	appTransport, err := ghinstallation.NewAppsTransportKeyFromFile(
-		baseHTTP,
+		transport,
 		config.AppID,
 		config.PrivateKeyPath,
 	)
@@ -60,7 +69,7 @@ func New(ctx context.Context, config Config) (*Client, error) {
 		return nil, fmt.Errorf("load GitHub App credentials: %w", err)
 	}
 	appHTTP := &http.Client{Transport: appTransport, Timeout: requestTimeout}
-	tokenHTTP := &http.Client{Transport: baseHTTP, Timeout: requestTimeout}
+	tokenHTTP := &http.Client{Transport: transport, Timeout: requestTimeout}
 	appTransport.Client = tokenHTTP
 
 	appAPI, err := github.NewClient(github.WithHTTPClient(appHTTP))
@@ -84,6 +93,9 @@ func New(ctx context.Context, config Config) (*Client, error) {
 			OrganizationSelfHostedRunners: stringPointer("read"),
 		},
 	}
+	if config.ReadBranchMetadata {
+		installationTransport.InstallationTokenOptions.Permissions.Contents = stringPointer("read")
+	}
 	installHTTP := &http.Client{Transport: installationTransport, Timeout: requestTimeout}
 	installationTransport.Client = tokenHTTP
 
@@ -97,6 +109,7 @@ func New(ctx context.Context, config Config) (*Client, error) {
 		api:          api,
 		organization: config.Organization,
 		baseHTTP:     baseHTTP,
+		budget:       budget,
 	}, nil
 }
 

@@ -46,6 +46,13 @@ reporting role for its disposable database. When connecting your own Grafana,
 use a dedicated login role with `USAGE` on the reporting schema and `SELECT`
 on these two views, not base tables. The migrations do not create the role.
 
+`vimes collect` also stores normalized branch findings, runner inventory,
+runner-group counts, sampled job timing/outcomes, and coverage by scan. It
+does not store raw GitHub responses or job logs. Grafana reads these through
+`vimes_compliance`, `vimes_runners`, `vimes_runner_groups`, `vimes_actions_jobs`,
+`vimes_endpoint_coverage`, and `vimes_collection_health`; grant those views
+explicitly when using an adopter-provided reporting role.
+
 ## Retention and limits
 
 Inventory writes default to **720 hours (30 days)**. Override for a write with

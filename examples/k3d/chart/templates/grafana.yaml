@@ -1,3 +1,4 @@
+{{- if .Values.bundledGrafana }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -43,11 +44,11 @@ spec:
                   name: grafana-login
                   key: password
             - name: VIMES_GRAFANA_DB_HOST
-              value: postgres:5432
+              value: {{ .Values.reporting.host | quote }}
             - name: VIMES_GRAFANA_DB_NAME
-              value: vimes
+              value: {{ .Values.reporting.database | quote }}
             - name: VIMES_GRAFANA_DB_USER
-              value: vimes_grafana
+              value: {{ .Values.reporting.user | quote }}
             - name: VIMES_GRAFANA_DB_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -78,6 +79,10 @@ spec:
               mountPath: /etc/grafana/provisioning/dashboards/vimes.yaml
               subPath: provider.yaml
               readOnly: true
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning/alerting/vimes.yaml
+              subPath: alerting.yaml
+              readOnly: true
             - name: dashboard
               mountPath: /etc/grafana/dashboards/vimes
               readOnly: true
@@ -93,12 +98,21 @@ spec:
                 path: provider.yaml
               - key: datasource.yaml
                 path: datasource.yaml
+              - key: alerting.yaml
+                path: alerting.yaml
         - name: dashboard
           configMap:
             name: grafana-provisioning
             items:
               - key: inventory.json
                 path: inventory.json
+              - key: compliance.json
+                path: compliance.json
+              - key: actions.json
+                path: actions.json
+              - key: health.json
+                path: health.json
         - name: ca
           configMap:
             name: postgres-ca
+{{- end }}

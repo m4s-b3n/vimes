@@ -1,0 +1,15 @@
+{
+  "uid": "vimes-compliance",
+  "title": "Vimes - Default branch protection",
+  "description": "A baseline check, not a bypass or merge-control audit. Archived repositories are excluded from the check.",
+  "tags": ["vimes"],
+  "schemaVersion": 41,
+  "refresh": "5m",
+  "time": {"from": "now-7d", "to": "now"},
+  "links": [{"title":"Vimes dashboards","type":"dashboards","tags":["vimes"],"asDropdown":true}],
+  "panels": [
+    {"id":1,"type":"table","title":"Latest collection by outcome","description":"Unknown is not a failure. Use Collection health to verify freshness and coverage.","gridPos":{"x":0,"y":0,"w":12,"h":7},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT organization, status, count(*) AS repositories FROM vimes_compliance WHERE observation_id IN (SELECT DISTINCT ON (organization) id FROM vimes_collection_health WHERE state IN ('complete','partial') ORDER BY organization, started_at DESC, id DESC) GROUP BY organization, status ORDER BY organization, status"}]},
+    {"id":2,"type":"table","title":"Latest evidence by repository","description":"Active rules exclude evaluate-only and disabled rulesets. Counts do not prove required reviews or checks; null means unavailable.","gridPos":{"x":0,"y":7,"w":24,"h":16},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT repository, branch, status, reason, active_rules, visible_rulesets, actions_enabled, observed_at FROM vimes_compliance WHERE observation_id IN (SELECT DISTINCT ON (organization) id FROM vimes_collection_health WHERE state IN ('complete','partial') ORDER BY organization, started_at DESC, id DESC) ORDER BY CASE status WHEN 'fail' THEN 0 WHEN 'unknown' THEN 1 WHEN 'pass' THEN 2 ELSE 3 END, repository"}]},
+    {"id":3,"type":"timeseries","title":"Protection findings over time","gridPos":{"x":0,"y":23,"w":24,"h":8},"targets":[{"refId":"A","datasource":{"type":"postgres","uid":"vimes-postgres"},"format":"time_series","rawQuery":true,"rawSql":"SELECT observed_at AS time, organization || ' / ' || status AS metric, count(*)::double precision AS value FROM vimes_compliance WHERE $__timeFilter(observed_at) GROUP BY observed_at, organization, status ORDER BY time"}]}
+  ]
+}

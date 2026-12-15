@@ -7,3 +7,12 @@ dashboard:
   provider: ""
   datasource: ""
   inventory: ""
+schedule: "*/30 * * * *"
+readBranchMetadata: false
+requestBudget: 400
+bundledPostgres: true
+bundledGrafana: true
+reporting:
+  host: postgres:5432
+  database: vimes
+  user: vimes_grafana

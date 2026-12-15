@@ -2,13 +2,14 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: bash examples/k3d/up.sh --org ORG --app-id ID --key-file FILE --kubeconfig FILE'
+  printf '%s\n' 'Usage: bash examples/k3d/up.sh --org ORG --app-id ID --key-file FILE --kubeconfig FILE [--read-branch-metadata]'
 }
 
-org= app_id= key_file= kubeconfig=
+org= app_id= key_file= kubeconfig= read_branch_metadata=false
 while (($#)); do
   case "$1" in
     --help|-h) usage; exit 0 ;;
+    --read-branch-metadata) read_branch_metadata=true; shift ;;
     --org|--app-id|--key-file|--kubeconfig)
       if (($# < 2)) || [[ -z "$2" || "$2" == --* ]]; then
         printf 'Missing value for %s\n' "$1" >&2
@@ -53,9 +54,14 @@ mkdir -- "$tmp/build"
 
 chart_args=(
   --set-string "organization=$org"
+  --set "readBranchMetadata=$read_branch_metadata"
   --set-file "dashboard.provider=$repo/deploy/grafana/provisioning/dashboards/vimes.yaml"
   --set-file "dashboard.datasource=$repo/deploy/grafana/provisioning/datasources/vimes.yaml"
+  --set-file "dashboard.alerting=$repo/deploy/grafana/provisioning/alerting/vimes.yaml"
   --set-file "dashboard.inventory=$repo/deploy/grafana/dashboards/inventory.json"
+  --set-file "dashboard.compliance=$repo/deploy/grafana/dashboards/compliance.json"
+  --set-file "dashboard.actions=$repo/deploy/grafana/dashboards/actions.json"
+  --set-file "dashboard.health=$repo/deploy/grafana/dashboards/health.json"
 )
 helm lint "$example/chart" "${chart_args[@]}"
 postgres_image=$(helm template vimes "$example/chart" "${chart_args[@]}" \
@@ -105,9 +111,9 @@ k3d image import vimes-local:dev --cluster "$cluster"
 "${k[@]}" create secret generic grafana-login --from-file="password=$tmp/login"
 
 helm install vimes "$example/chart" --kubeconfig "$kubeconfig" --namespace "$namespace" "${chart_args[@]}"
-if ! "${k[@]}" wait --for=condition=complete job/inventory --timeout=250s; then
+if ! "${k[@]}" wait --for=condition=complete job/collect-initial-1 --timeout=250s; then
   "${k[@]}" get pods
-  printf '%s\n' 'Inventory did not complete. Inspect the Job and its container logs locally.' >&2
+  printf '%s\n' 'Collection did not complete. Inspect the Job and its container logs locally.' >&2
   exit 1
 fi
 "${k[@]}" rollout status deployment/grafana --timeout=120s
@@ -117,4 +123,4 @@ printf '  kubectl --kubeconfig %q -n vimes get secret grafana-login -o jsonpath=
   "$kubeconfig" '{.data.password}'
 printf 'Port-forward Grafana:\n'
 printf '  kubectl --kubeconfig %q -n vimes port-forward svc/grafana 3000:3000\n' "$kubeconfig"
-printf 'Open http://localhost:3000/d/vimes-github-inventory\n'
+printf 'Open http://localhost:3000/d/vimes-compliance\n'
