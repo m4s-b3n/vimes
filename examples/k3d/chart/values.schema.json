@@ -11,6 +11,7 @@
     "requestBudget": {"type": "integer", "minimum": 1, "maximum": 2000},
     "readBranchMetadata": {"type": "boolean"},
     "bundledPostgres": {"type": "boolean"},
+    "persistPostgres": {"type": "boolean"},
     "bundledGrafana": {"type": "boolean"},
     "reporting": {
       "type": "object", "additionalProperties": false,

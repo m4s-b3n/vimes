@@ -11,6 +11,7 @@ schedule: "*/30 * * * *"
 readBranchMetadata: false
 requestBudget: 400
 bundledPostgres: true
+persistPostgres: false
 bundledGrafana: true
 reporting:
   host: postgres:5432

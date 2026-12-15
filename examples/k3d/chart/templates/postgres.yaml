@@ -8,6 +8,18 @@ spec:
     app: vimes-local-postgres
   ports:
     - port: 5432
+{{- if .Values.persistPostgres }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -63,7 +75,12 @@ spec:
               readOnly: true
       volumes:
         - name: data
+          {{- if .Values.persistPostgres }}
+          persistentVolumeClaim:
+            claimName: postgres-data
+          {{- else }}
           emptyDir: {}
+          {{- end }}
         - name: tls
           secret:
             secretName: postgres-tls

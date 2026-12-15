@@ -55,6 +55,7 @@ mkdir -- "$tmp/build"
 chart_args=(
   --set-string "organization=$org"
   --set "readBranchMetadata=$read_branch_metadata"
+  --set persistPostgres=true
   --set-file "dashboard.provider=$repo/deploy/grafana/provisioning/dashboards/vimes.yaml"
   --set-file "dashboard.datasource=$repo/deploy/grafana/provisioning/datasources/vimes.yaml"
   --set-file "dashboard.alerting=$repo/deploy/grafana/provisioning/alerting/vimes.yaml"

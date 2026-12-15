@@ -31,9 +31,8 @@ channel. Never ask for secrets in chat or commit them.
   group access, repository rulesets/effective rules/legacy protection, Actions
   permissions, and bounded recent workflow/job metadata. Endpoint status,
   partial results, and available rate-limit metadata are explicit.
-- Still required: strict configuration/schema validation, durable evidence and
-  resumable collection, conditional requests, retry/backoff, and a measured
-  request budget. The prototype is not a production collector.
+- Still required: standalone configuration validation, resumable collection,
+  and conditional requests. The prototype is not a production collector.
 - Prototype implemented: explicit PostgreSQL migrations and optional inventory
   persistence for normalized repository facts, with incomplete-sweep markers
   and a configurable 30-day default retention. Raw snapshots are not stored.
@@ -61,6 +60,8 @@ Exit evidence:
   All 11 new panels executed through Grafana; the reporting role could not
   select the underlying observation table. The stale-scan rule evaluated
   successfully with fresh data.
+- The launcher enables a local PostgreSQL PVC on fresh installs. A disposable
+  k3d namespace retained a test row across PostgreSQL pod replacement.
 - Counts agree with the installed selection; denied/partial access is visible.
 - Evaluate-only protection cannot pass active-enforcement checks.
 - Restart preserves state; duplicate/late events and attempts are covered by tests.

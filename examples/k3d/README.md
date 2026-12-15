@@ -68,8 +68,10 @@ kubectl --kubeconfig .local/vimes-k3d/kubeconfig -n vimes logs job/collect-initi
 ```
 
 Treat the dashboards and any diagnostic logs as private. This example is for
-a trusted local machine, not a shared Kubernetes cluster. PostgreSQL uses
-ephemeral pod storage; do not rely on it for durable history.
+a trusted local machine, not a shared Kubernetes cluster. Fresh launcher
+installs use a local 1 GiB PostgreSQL PVC that survives pod replacement,
+but not cluster deletion. Existing installations initialized on ephemeral
+storage must not enable `persistPostgres` in place without migrating their data.
 
 ## Bring your own PostgreSQL or Grafana
 
