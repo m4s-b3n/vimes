@@ -135,3 +135,93 @@ func TestPostgresInventoryPersistenceAndRetention(t *testing.T) {
 		t.Fatal("partial inventory was persisted as complete")
 	}
 }
+
+func TestPostgresPurge(t *testing.T) {
+	urlPath := os.Getenv("VIMES_TEST_DATABASE_URL_FILE")
+	if urlPath == "" {
+		t.Skip("set VIMES_TEST_DATABASE_URL_FILE to a dedicated PostgreSQL test database")
+	}
+	databaseURL, err := os.ReadFile(filepath.Clean(urlPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	db, err := Open(ctx, string(databaseURL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+
+	org := "vimes-purge-test-" + time.Now().UTC().Format("20060102150405.000000000")
+	other := org + "-other"
+	t.Cleanup(func() {
+		for _, query := range []string{
+			"DELETE FROM inventory_observations WHERE organization IN ($1, $2)",
+			"DELETE FROM insight_observations WHERE organization IN ($1, $2)",
+			"DELETE FROM github_response_cache WHERE organization IN ($1, $2)",
+		} {
+			if _, err := db.db.Exec(query, org, other); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	for _, scope := range []string{org, other} {
+		for _, at := range []time.Time{time.Now().Add(-2 * time.Hour), time.Now()} {
+			var id int64
+			if err := db.db.QueryRowContext(ctx, `
+				INSERT INTO inventory_observations
+					(organization, observed_at, recorded_at, collection_complete, page_count, repository_count)
+				VALUES ($1, $2, $2, true, 1, 1)
+				RETURNING id`, scope, at).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			for _, fixture := range []struct {
+				query string
+				args  []any
+			}{
+				{`INSERT INTO repository_observations
+					(observation_id, github_repository_id, name, full_name, is_private, is_archived)
+				  VALUES ($1, 1, 'sample', 'sample', true, false)`, []any{id}},
+				{`INSERT INTO insight_observations (organization, started_at) VALUES ($1, $2)`, []any{scope, at}},
+				{`INSERT INTO github_response_cache (organization, url, etag, body, validated_at)
+				  VALUES ($1, $2, '"v1"', '{}', $3)`, []any{scope, at.Format(time.RFC3339), at}},
+			} {
+				if _, err := db.db.ExecContext(ctx, fixture.query, fixture.args...); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+
+	result, err := db.Purge(ctx, org, time.Hour)
+	if err != nil || result.InventoryObservations != 1 || result.InsightObservations != 1 || result.CacheEntries != 1 {
+		t.Fatalf("Purge: %+v, %v; want one deletion from each table", result, err)
+	}
+	for _, query := range []string{
+		"SELECT count(*) FROM vimes_repository_history WHERE organization = $1 AND observed_at >= $2",
+		"SELECT count(*) FROM vimes_collection_health WHERE organization = $1 AND started_at >= $2",
+		"SELECT count(*) FROM github_response_cache WHERE organization = $1 AND validated_at >= $2",
+	} {
+		for _, scope := range []string{org, other} {
+			cutoff, want := result.Cutoff, 1
+			if scope == other {
+				cutoff, want = result.Cutoff.Add(-24*time.Hour), 2
+			}
+			var n int
+			if err := db.db.QueryRowContext(ctx, query, scope, cutoff).Scan(&n); err != nil || n != want {
+				t.Fatalf("remaining rows for %s: %d, %v; want %d", scope, n, err, want)
+			}
+		}
+	}
+	result, err = db.Purge(ctx, org, time.Hour)
+	if err != nil || result.InventoryObservations != 0 || result.InsightObservations != 0 || result.CacheEntries != 0 {
+		t.Fatalf("repeated Purge: %+v, %v; want no deletions", result, err)
+	}
+}

@@ -178,3 +178,20 @@ their own access controls and expiration. Choose recovery and freshness
 targets with the adopter; none is promised today. See the PostgreSQL
 [backup](https://www.postgresql.org/docs/17/app-pgdump.html) and
 [restore](https://www.postgresql.org/docs/17/app-pgrestore.html) references.
+
+### Retention job
+
+Monitor the `purge-expired` CronJob separately from collection. A failed Job
+leaves the deletion transaction uncommitted. Check its pod logs, restore
+database connectivity or apply pending migrations, and let the next run
+catch up. To run it sooner, after checking the namespace, organization, and
+configured retention:
+
+```sh
+kubectl -n vimes create job vimes-purge-manual --from=cronjob/purge-expired
+kubectl -n vimes wait --for=condition=complete job/vimes-purge-manual --timeout=120s
+kubectl -n vimes logs job/vimes-purge-manual
+```
+
+The command deletes expired rows; it is not a dry run. See the
+[retention limits](storage.md#retention-and-limits) before changing the cutoff.

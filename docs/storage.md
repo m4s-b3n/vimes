@@ -59,10 +59,22 @@ explicitly when using an adopter-provided reporting role.
 
 Retention defaults to **720 hours (30 days)**. Override it using
 `storage.retention` for scheduled collection or `--retention` for the
-standalone inventory command. Old observations are deleted during subsequent
-writes, and response-cache expiry is applied during cache saves. If collection
-stops, old records can outlive the configured period. A scheduled purge and
-deletion on App uninstall are not implemented.
+standalone inventory command. Collection still expires old rows during
+writes. The Helm chart also runs `vimes purge --config FILE` hourly in either
+collector mode, even if GitHub or the collector is unavailable. This command
+does not contact GitHub or read the App key. Other deployments can schedule
+the same command after applying migrations.
+
+Purge deletes rows for the configured organization only. The cutoff applies to
+inventory recording time, scan start time, and cache validation time. Expired
+inventory rows cascade to their repository rows. Deletions commit together,
+and the command reports the cutoff and deleted row counts as JSON. It is
+safe to repeat and fails nonzero if the database is unavailable.
+
+This is row retention, not erasure of a repository's historical data: a
+newer scan can contain carried-forward evidence or older sampled jobs.
+Missed or failed jobs delay cleanup. Backups and exports have separate
+lifetimes, and App uninstall does not purge data automatically.
 
 The integration test uses a database URL from
 `VIMES_TEST_DATABASE_URL_FILE`, applies migrations, and writes/removes uniquely

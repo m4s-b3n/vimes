@@ -94,8 +94,11 @@ Depends on milestone 1 evidence.
   replay/failure repair with separately scoped App-management access.
 - [x] PostgreSQL logical backup and restore drill with synthetic data,
       including migration verification ([recovery runbook](operations.md#postgresql-recovery)).
-- Scheduled retention/purge, private authenticated endpoints, OIDC integration
-  profile, and threat model.
+- [x] Hourly organization-scoped retention job, independent of GitHub collection.
+      PostgreSQL 17 tests verified expiry across all three stores and repeat
+      safety. A Job created from the CronJob on k3d deleted an expired synthetic
+      scan and kept a recent scan and another organization's row (2026-12-15).
+- Private authenticated endpoints, OIDC integration profile, and threat model.
 - Harden Helm upgrades, security contexts/resource limits, external-secret
   integration, and examples for existing Argo CD or Flux.
 - [x] Long-running collector with health probes and in-memory installation token

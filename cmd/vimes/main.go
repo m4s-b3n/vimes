@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -27,7 +26,7 @@ const inventorySchema = "vimes.github.inventory.v1alpha1"
 const defaultObservationRetention = 30 * 24 * time.Hour
 
 const usage = `usage:
-  vimes {validate|migrate|collect|serve} --config FILE
+  vimes {validate|migrate|collect|serve|purge} --config FILE
   vimes findings --config FILE [--repository NAME]
   vimes evaluate --config FILE --facts FINDINGS_FILE
   vimes {inventory|snapshot} [--org ORGANIZATION] [--app-id ID] [--key-file PATH] [--database-url-file PATH]`
@@ -51,12 +50,16 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv func(string) (string, bool)) (runErr error) {
-	if len(args) == 0 || !slices.Contains([]string{"inventory", "snapshot", "migrate", "collect", "serve", "validate", "findings", "evaluate"}, args[0]) {
+	if len(args) == 0 {
 		return errors.New(usage)
 	}
 	command := args[0]
-	if slices.Contains([]string{"validate", "collect", "serve", "findings", "evaluate"}, command) {
+	switch command {
+	case "validate", "collect", "serve", "purge", "findings", "evaluate":
 		return runWithConfig(ctx, command, args[1:], out, errOut)
+	case "inventory", "snapshot", "migrate":
+	default:
+		return errors.New(usage)
 	}
 
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
@@ -227,11 +230,23 @@ func runWithConfig(ctx context.Context, command string, args []string, out, errO
 	if command == "evaluate" {
 		return evaluate(ctx, bundle, factsPath, out)
 	}
+	if command == "purge" {
+		purgeCtx, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		ctx = purgeCtx
+	}
 	db, err := openDatabase(ctx, bundle.Storage.DatabaseURLFile)
 	if err != nil {
 		return err
 	}
 	defer closeDatabase(db, &runErr)
+	if command == "purge" {
+		result, err := db.Purge(ctx, bundle.GitHub.Organization, bundle.Storage.Retention.Duration)
+		if err != nil {
+			return err
+		}
+		return writeJSON(out, result)
+	}
 	if command == "serve" {
 		return serve(ctx, db, bundle, listenAddress, out)
 	}

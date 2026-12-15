@@ -41,6 +41,10 @@ Deployment that scans immediately and then follows `collection.interval`
 in-memory installation token between scans. The Deployment exposes only
 private cluster health probes (`/livez`, `/readyz`, `/healthz`).
 
+Both modes run a separate `purge-expired` CronJob hourly to apply
+`storage.retention` (30 days by default). It needs PostgreSQL, not the
+GitHub App key. See [retention and limits](../../docs/storage.md#retention-and-limits).
+
 The Deployment also serves private Prometheus-format OTel metrics at `/metrics`.
 To export metrics to an OTLP/HTTP receiver, add
 `--otlp-endpoint https://collector.example:4318/v1/metrics`. For a receiver

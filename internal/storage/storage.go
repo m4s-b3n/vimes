@@ -130,10 +130,7 @@ func (d *Database) SaveInventory(
 		}
 	}
 	cutoff := time.Now().UTC().Add(-retention)
-	if _, err := tx.ExecContext(ctx, `
-		DELETE FROM inventory_observations
-		WHERE recorded_at < $1
-	`, cutoff); err != nil {
+	if _, err := tx.ExecContext(ctx, expireInventory, organization, cutoff); err != nil {
 		return fmt.Errorf("expire old inventory observations: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

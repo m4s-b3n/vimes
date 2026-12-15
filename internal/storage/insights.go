@@ -18,7 +18,7 @@ func (d *Database) StartInsights(ctx context.Context, organization string, reten
 		return 0, fmt.Errorf("start collection transaction: %w", err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM insight_observations WHERE started_at < $1`, time.Now().Add(-retention)); err != nil {
+	if _, err := tx.ExecContext(ctx, expireInsights, organization, time.Now().UTC().Add(-retention)); err != nil {
 		return 0, fmt.Errorf("expire old insight observations: %w", err)
 	}
 	var id int64
@@ -112,7 +112,7 @@ func (d *Database) SaveResponseCache(ctx context.Context, organization string, c
 			return fmt.Errorf("refresh response cache: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM github_response_cache WHERE validated_at < $1`, time.Now().Add(-retention)); err != nil {
+	if _, err := tx.ExecContext(ctx, expireCache, organization, time.Now().UTC().Add(-retention)); err != nil {
 		return fmt.Errorf("expire response cache: %w", err)
 	}
 	return tx.Commit()
