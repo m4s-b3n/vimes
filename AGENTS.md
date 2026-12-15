@@ -3,8 +3,9 @@
 ## Read first
 
 Read [README.md](README.md), [decisions](docs/adr/index.md), and the documentation
-relevant to the change. This is currently a design repository, not a runnable
-service. Do not invent working commands, endpoints, benchmarks, or support claims.
+relevant to the change. This is currently a design repository with early Go
+prototypes, not a runnable monitoring service. Do not invent working commands,
+endpoints, benchmarks, or support claims.
 
 ## Invariants
 
@@ -31,8 +32,10 @@ Use the [MADR/adrs workflow](docs/adr/README.md) for architectural decisions.
 Policy evaluation uses embedded OPA/Rego (ADR-0011, supersedes CEL ADR-0005).
 
 Keep changes small. Add focused tests for changed behavior and document the
-exact command and result. There is no root build or test command yet; add one
-with the first implementation rather than pretending it exists.
+exact command and result. The root Go module contains the OPA evaluator, a
+read-only GitHub App client, and a prototype inventory/snapshot CLI; it does not
+provide durable storage, scheduling, dashboards, or a runnable product service.
+Use `go test ./...`, `go vet ./...`, and `go build ./...`.
 
 Keep POC scripts, downloads, credentials, API payloads, and machine-local outputs
 outside the worktree or in ignored local directories. Never send repository or

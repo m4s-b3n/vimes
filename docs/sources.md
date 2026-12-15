@@ -1,6 +1,6 @@
 # Research sources
 
-Checked 2026-12-14. These are primary upstream sources except where explicitly
+Checked 2026-12-15. These are primary upstream sources except where explicitly
 noted. Live docs and default branches can change; pin versions/commits and recheck
 permissions, support, licenses, and advisories at implementation time.
 
@@ -20,6 +20,12 @@ permissions, support, licenses, and advisories at implementation time.
   no automatic redelivery.
 - [App manifest registration](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest):
   registration flow, generated secrets, required user approval.
+- [Permissions required for GitHub Apps](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps):
+  endpoint-level accepted App permissions and alternatives.
+- [Permissions required for fine-grained PATs](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens):
+  PAT-specific permission mappings; do not assume they match App permission levels.
+- [GitHub rulesets and plan availability](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets):
+  repository and organization plan boundaries.
 - [Repository rules API](https://docs.github.com/en/rest/repos/rules):
   inherited rulesets, enforcement, effective branch rules.
 - [Organization rules API](https://docs.github.com/en/rest/orgs/rules):
@@ -40,6 +46,12 @@ permissions, support, licenses, and advisories at implementation time.
   GitHub runner status versus local diagnostics.
 - [Self-hosted runner reference](https://docs.github.com/en/actions/reference/runners/self-hosted-runners):
   routing/queue behavior, ephemeral runners, and ARC.
+- [go-github v93.0.0](https://github.com/google/go-github/tree/v93.0.0)
+  and [ghinstallation v2.19.0](https://github.com/bradleyfalzon/ghinstallation/tree/v2.19.0):
+  pinned Go REST client and GitHub App transport used by the prototype.
+- [actions/checkout](https://github.com/actions/checkout/releases) and
+  [actions/setup-go](https://github.com/actions/setup-go/releases): release
+  references are pinned to immutable commit SHAs in the Go CI workflow.
 
 ## Observability
 
@@ -138,7 +150,9 @@ permissions, support, licenses, and advisories at implementation time.
 
 ## Unknowns, not established facts
 
-No live organization access, target scale, monthly budget, region/currency,
-enterprise plan, incident source, or customer authorization model was supplied.
-Do not replace these with market averages or claim production support based on
-the synthetic POC. Each has an explicit gate in the [roadmap](roadmap.md).
+One Free-plan organization is available only as a development pilot; its
+observations do not establish general plan or enterprise behavior. Target scale,
+monthly budget, region/currency, incident source, and customer authorization
+model remain unknown. Do not replace these with market averages or claim
+production support based on synthetic or single-organization evidence. Each has
+an explicit gate in the [roadmap](roadmap.md).

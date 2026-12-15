@@ -85,17 +85,84 @@ Results are in [operations](operations.md#capacity-and-api-budget).
 **Conclusion:** naive per-repo polling and metric dimensions need explicit
 budgets. This is arithmetic, not measured exporter traffic or series count.
 
+## Experiment 4: embedded Go OPA integration
+
+Method: compile a small Rego module once with OPA 1.23.2, then evaluate
+normalized synthetic JSON through the public
+[`rego` Go API](https://pkg.go.dev/github.com/open-policy-agent/opa/v1/rego).
+The implementation caps policy and input documents at 1 MiB and evaluation at
+1 second. It removes `http.send` and `net.lookup_ip_addr` from compiler
+capabilities, enables strict builtin errors, and validates the result
+status/reason shape before returning it. Policy compilation is size-bounded;
+the integration does not claim that a context deadline interrupts compilation.
+
+Focused Go tests cover pass results, undefined and malformed outputs, both
+disabled network built-ins, strict builtin errors, size limits, pre-canceled
+compile contexts, and evaluation deadlines. `go test ./internal/policy` passed.
+These limits are initial guardrails, not measured production settings.
+
+**Supports:** the selected public Go API can compile and prepare policy once,
+return explicit outcomes, and surface the tested failures.
+**Does not prove:** a complete audit of OPA capabilities, adversarial-policy
+containment, resource footprint, production limits, or suitability at any
+repository scale. No live GitHub data was used.
+
+## Live GitHub App prototype
+
+Date: 2026-12-15. The read-only CLI used the authorized `infinite-automations`
+App installation. Credentials were loaded from the ignored local environment;
+no private-key or token values were printed or persisted by the command. The
+installation token was explicitly restricted to read scopes. Only GET requests
+were made to monitored GitHub resources.
+
+Commands:
+
+```sh
+go test ./...
+go vet ./...
+go build ./...
+set -a
+. .local/app.env
+set +a
+go run ./cmd/vimes inventory --org infinite-automations
+go run ./cmd/vimes snapshot --org infinite-automations
+```
+
+Local test, vet, and build commands passed. Inventory found 13 accessible
+repositories: all public, four archived. The snapshot found one team, no
+organization-level runners, and two runner groups; both groups' runner and
+repository-access lists were available.
+
+For all 13 repositories, repository runners, rulesets (including parents),
+effective default-branch rules, repository Actions permissions, and recent
+workflow runs were available. Legacy branch-protection evidence was available
+for two repositories; 11 responses were `not_found_or_hidden` and were not
+interpreted as unprotected. The collector obtained job metadata for 45 recent
+workflow runs. It reads at most 20 workflow runs per repository and jobs for at
+most five of those runs; seven repositories had additional workflow pages.
+Therefore `collection_complete` was false, as intended. A partial CLI snapshot
+was emitted as valid JSON and returned exit status 1. The output included
+rate-limit metadata for 130 API responses.
+
+The snapshot records endpoint status, completeness, errors, HTTP status, and
+available rate-limit metadata. It does not persist observations, evaluate
+compliance, fetch job logs, compute DORA, or serve dashboards. These results
+validate only one Free-plan organization and one App installation; they do not
+establish general API availability, scalability, production readiness, or
+compliance.
+
 ## Next falsification tests
 
-Run the [live vertical slice](roadmap.md#milestone-1-first-live-vertical-slice).
-Specifically test denied permissions, selected-repository installs, inherited and
-evaluate-only rulesets, legacy protection, ephemeral runners, and actual API
-budget. Do not use the synthetic sample to claim 10,000-repository support.
+Test denied permissions, selected-repository installs, inherited and
+evaluate-only rulesets, legacy protection, ephemeral runners, rate-limit
+handling, and actual API budget. Do not use these results or synthetic samples
+to claim 10,000-repository support.
 
-## Documentation validation
+## Original documentation validation
 
-The final session-local Go suite passed all five top-level tests, including the
-two draft YAML examples parsed with `go.yaml.in/yaml/v3`; `go vet ./...` passed.
+The original foundation check's session-local Go suite passed all five top-level
+tests, including the two draft YAML examples parsed with `go.yaml.in/yaml/v3`;
+`go vet ./...` passed.
 YAML syntax validation does not validate an unimplemented product schema.
 
 Local checks also passed for 17 Markdown files, 55 relative links/anchors,

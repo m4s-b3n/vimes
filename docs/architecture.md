@@ -1,7 +1,14 @@
 # Architecture
 
-Status: accepted core design.
-No components below are implemented in this repository.
+Status: accepted core design. The OPA evaluator and a read-only GitHub
+inventory/snapshot CLI are early prototypes; the service components below are
+not yet implemented.
+
+The CLI can collect installed-repository inventory, teams, runners and runner
+group access, repository rulesets/effective rules/legacy protection, repository
+Actions permissions, and bounded recent workflow/job metadata. It emits
+endpoint-level availability and completeness in JSON; it does not persist data,
+evaluate compliance policies, fetch job logs, or serve dashboards.
 
 ## Small starting topology
 
@@ -29,7 +36,7 @@ see [self-monitoring](self-monitoring.md).
 | Module                      | Responsibility                                                                                                                                                 |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Configuration               | Strict versioned decoding, validation, policy compilation, config digest                                                                                       |
-| GitHub client               | App tokens, pagination, conditional requests, quota/retry control                                                                                              |
+| GitHub client               | App tokens and pagination; conditional requests and durable quota/retry control remain future work                                                            |
 | Scheduler + webhook ingress | Durable work creation, bounded payloads, signature checks                                                                                                      |
 | Collection + normalization  | Capability-aware facts, source identity, observation timestamps                                                                                                |
 | Policy evaluator            | Selection, evidence prerequisites, bounded evaluation, finding explanations; embedded OPA ([ADR-0011](adr/0011-select-a-policy-engine-for-github-evidence.md)) |
@@ -38,7 +45,8 @@ see [self-monitoring](self-monitoring.md).
 
 Use maintained Go libraries for GitHub, PostgreSQL, OTel, and policy evaluation rather than
 custom cryptography, protocol clients, or a policy language. Pin and assess
-dependencies with the first code PR. Embedded OPA/Rego replaced the original CEL-Go design; no second default engine.
+dependencies with every implementation. Embedded OPA/Rego replaced the original
+CEL-Go design; no second default engine.
 
 ## Reliable ingestion
 

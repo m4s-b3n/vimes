@@ -1,6 +1,7 @@
 # Policy engines: Kyverno versus OPA
 
-Status: evaluation; embedded OPA/Rego approved 2026-12-15 (ADR-0011).
+Status: evaluation; embedded OPA/Rego approved 2026-12-15 (ADR-0011), with an
+initial Go embedding and safety-bound test package.
 Checked 2026-12-14. See [ADR-0011](adr/0011-select-a-policy-engine-for-github-evidence.md).
 
 ## What is native?
@@ -109,11 +110,15 @@ Keep Kyverno as a credible alternative, especially if CEL authoring and its
 standard reports outweigh the integration/dependency cost demonstrated by a
 future SDK POC. Do not implement both engines by default.
 
-Before implementation: test the chosen Go API, undefined/invalid outputs,
-compile/activation failures, cancellation, bounded resources, disabled
-network-capable built-ins/libraries, and identical preview/runtime behavior.
-If OPA is approved, revise the draft CEL policy contract rather than supporting
-two half-tested policy languages.
+The initial Go integration now tests the chosen API, undefined/invalid outputs,
+pre-canceled compile contexts, evaluation deadlines, input/policy size caps,
+strict builtin errors, and disabled `http.send` / `net.lookup_ip_addr`
+built-ins. OPA preparation has a policy-size cap; the integration does not claim
+that a context deadline interrupts compilation. Remaining gates include
+adversarial-policy review, a complete built-in capability audit,
+resource-footprint measurements, and identical preview/runtime behavior.
+Revise the draft CEL policy contract rather than supporting two half-tested
+policy languages.
 
 Primary references:
 [OPA integration](https://www.openpolicyagent.org/docs/integration),

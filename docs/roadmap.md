@@ -22,12 +22,18 @@ Prerequisites: maintainer-approved organization name and repository selection,
 an authorized GitHub App installation, secure credentials, and a private report
 channel. Never ask for secrets in chat or commit them.
 
-- Rebuild the devcontainer for configured Go/ADR tooling; pin the supported Go
-  toolchain with the first module and align CI.
+- The Go 1.27.5 toolchain is pinned and CI runs tests, vet, and build. Rebuild
+  the devcontainer after tooling changes and verify the same toolchain there.
 - Implement strict configuration schema, offline validation, and safe secret
   references. Add real build/test commands and CI at this point.
-- App-based accessible inventory with pagination, per-module capabilities,
-  conditional requests, quota tracking, and resumable collection.
+- Prototype implemented: a read-only GitHub App CLI collects paginated
+  installation inventory, teams, organization/repository runners and runner
+  group access, repository rulesets/effective rules/legacy protection, Actions
+  permissions, and bounded recent workflow/job metadata. Endpoint status,
+  partial results, and available rate-limit metadata are explicit.
+- Still required: strict configuration/schema validation, durable evidence and
+  resumable collection, conditional requests, retry/backoff, and a measured
+  request budget. The prototype is not a production collector.
 - Default-branch effective-protection check using inherited active rules,
   legacy protection, and explicit unavailable evidence.
 - One Actions/runner overview: status/busy, groups/access where available,
@@ -51,7 +57,8 @@ Exit evidence:
   Set supported scale/freshness/budget from these results, not guesswork.
 
 Outbound polling is acceptable first. Near-real-time claims wait for webhook
-validation. No credentials were available during the planning POC.
+validation. The synthetic planning POC used no credentials; a later read-only
+live App probe is recorded in [the POC report](poc.md#live-github-app-prototype).
 
 ## Milestone 2: reusable policy and reliable operations
 

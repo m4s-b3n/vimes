@@ -1,7 +1,8 @@
 # Contributing
 
-Vimes is in its design phase. Useful contributions include API evidence,
-alternative evaluations, policy examples, and small reproducible experiments.
+Vimes is in its design and early-prototype phase. Useful contributions include
+API evidence, alternative evaluations, policy examples, and small reproducible
+experiments.
 
 ## Workflow
 
@@ -20,10 +21,11 @@ yet.
 ## Development
 
 The devcontainer configures Go, container/infrastructure tooling, and pinned
-`adrs` 0.13.1. Rebuild the container after tooling changes. Before the first Go
-module, pin its supported toolchain and align CI; the Go feature currently uses
-its default toolchain selection. The planning POC used disposable Go and
-PostgreSQL containers.
+`adrs` 0.13.1. Rebuild the container after tooling changes. The root module pins
+Go 1.27.5 and OPA 1.23.2; [CI](.github/workflows/go.yml) runs tests, vet, and
+build. Go code currently includes the policy evaluator and a read-only GitHub
+inventory/snapshot CLI, not a persistent monitoring service. The planning POC
+used disposable Go and PostgreSQL containers.
 
 Manage decisions in [docs/adr](docs/adr/README.md), not a consolidated document:
 
@@ -33,9 +35,16 @@ adrs generate toc > docs/adr/index.md
 adrs doctor
 ```
 
-There is no product build/test target yet. Documentation changes should preserve
-relative links and clearly label unimplemented examples. The first code PR must
-introduce documented formatting, test, vet, and build commands.
+Run the current Go checks from the repository root:
+
+```sh
+go test ./...
+go vet ./...
+go build ./...
+```
+
+Documentation changes should preserve relative links and clearly label
+unimplemented examples. Keep these commands documented as the root module grows.
 
 Prefer Go, standard libraries, a small dependency set, and declarative
 configuration. Avoid checked-in helper scripts and generated local output.

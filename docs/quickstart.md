@@ -2,16 +2,37 @@
 
 ## Available today
 
-This repository contains an accepted architectural baseline and a
-[synthetic POC report](poc.md), not a runnable monitoring service.
-There is no product image, chart, CLI, or cloud module to install.
+This repository contains an accepted architectural baseline, an
+[OPA evaluator](poc.md#experiment-4-embedded-go-opa-integration), and an early
+read-only GitHub inventory/snapshot CLI. It is not a runnable monitoring
+service: there is no persistence, scheduler, dashboard, product image, chart,
+or cloud module to install.
 The development ADR CLI is separate; see its [setup](adr/README.md#setup).
 
 1. Read [scope](product.md) and [technology choices](evaluation.md).
 2. Review [draft configuration examples](configuration.md).
-3. Pick one candidate organization and the questions its first dashboard must
+3. For an authorized development App, set `GITHUB_APP_ID` and
+   `GITHUB_APP_KEY_PATH` in a private environment file, then load it without
+   printing its values:
+
+   ```sh
+   set -a
+   . .local/app.env
+   set +a
+   go run ./cmd/vimes inventory --org example-org
+   ```
+
+   The command outputs repository metadata as JSON. Treat the output as
+   private GitHub data and send it only to an approved location.
+4. To collect the broader prototype snapshot, use
+   `go run ./cmd/vimes snapshot --org example-org`. It writes JSON to stdout;
+   a partial snapshot is written before the command exits non-zero. Inspect
+   each endpoint's `status`, `complete`, and `error`; a 404 is not proof of
+   missing protection. Workflow history is bounded to 20 runs per repo and job
+   details to five runs per repo. Job logs are not fetched.
+5. Pick one candidate organization and the questions its first dashboard must
    answer. Do not share tokens or private keys in issues.
-4. Follow [milestone 1](roadmap.md#milestone-1-first-live-vertical-slice)
+6. Follow [milestone 1](roadmap.md#milestone-1-first-live-vertical-slice)
    before attempting a live deployment.
 
 The following is a **planned onboarding journey**, not working commands.

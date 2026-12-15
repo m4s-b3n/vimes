@@ -2,9 +2,10 @@
 
 An open-source monitoring and observability solution for GitHub.
 
-**Status: design and local feasibility validation. No runnable product or
-production deployment is published yet.** Core architectural decisions are
-accepted; implementation and production validation remain open.
+**Status: accepted design plus early Go prototypes for embedded policy evaluation
+and read-only GitHub evidence collection. There is no persistent monitoring
+service, database integration, dashboard, or production deployment yet.** Product
+implementation and production validation remain open.
 
 ## What we are building
 
@@ -37,8 +38,8 @@ exploration must not become an undocumented production dependency.
 | See evidence and remaining work              | [POC report](docs/poc.md) / [Roadmap](docs/roadmap.md)                   |
 | Understand licensing trade-offs              | [Licensing](docs/licensing.md)                                           |
 
-Research is linked in [Sources](docs/sources.md). Synthetic experiments do not
-substitute for a live GitHub App pilot.
+Research is linked in [Sources](docs/sources.md). Synthetic experiments and
+one live pilot do not substitute for broad production validation.
 
 ## Contribute
 
