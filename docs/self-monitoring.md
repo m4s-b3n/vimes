@@ -31,7 +31,7 @@ Prometheus 3.17.0 OTLP receiver was queryable as
 `vimes_repository_observed{job="vimes"} == 3`.
 
 Not implemented yet: process/Go runtime and database metrics, quota/reset
-signals, a bundled Collector profile, or telemetry dashboards. Keep the
+signals, a bundled OTel Collector, or telemetry dashboards. Keep the
 existing health endpoints and structured logs available if an exporter is
 unavailable.
 
@@ -76,6 +76,33 @@ firing and resolution with:
 ```sh
 promtool test rules deploy/prometheus/testdata/alerts.test.yaml
 ```
+
+### Optional bundled monitoring
+
+For a collector deployed as `serve` in namespace `vimes`, install the upstream
+Prometheus and Alertmanager chart with the
+[small lab profile](../examples/monitoring/prometheus-values.yaml):
+
+```sh
+helm upgrade --install vimes-monitoring \
+  oci://ghcr.io/prometheus-community/charts/prometheus --version 31.3.0 \
+  --namespace monitoring --create-namespace \
+  -f examples/monitoring/prometheus-values.yaml \
+  --set-file 'ruleFiles.vimes\.yaml=deploy/prometheus/alerts.yaml'
+```
+
+This installs no exporters, CRDs, cluster discovery, or public endpoints.
+It scrapes Vimes directly and does not enable an OTLP receiver. Keep this
+scrape when Vimes pushes to a different OTLP backend. Before inviting users
+or relying on alerts, configure Alertmanager routing to your own notification
+receiver. This disposable profile has ephemeral storage; configure persistence,
+resources, network access, and notification secrets in the adopter's values
+for longer-running deployments. Use the existing-backend integration above
+instead when Prometheus is already available.
+
+On k3d, chart 31.3.0 with Prometheus 3.17.0 and Alertmanager 0.35.1 scraped a
+synthetic failure signal and delivered firing and resolved webhooks to a local
+receiver. This tests the notification path, not an adopter's on-call receiver.
 
 ## Questions operators must be able to answer
 
