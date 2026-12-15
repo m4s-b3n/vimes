@@ -18,7 +18,9 @@ func TestConditionalTransportReplaysNotModified(t *testing.T) {
 		}
 		w.Header().Set("ETag", `"v1"`)
 		w.Header().Set("Link", `<next>; rel="next"`)
-		io.WriteString(w, `[1]`)
+		if _, err := io.WriteString(w, `[1]`); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer server.Close()
 
@@ -29,8 +31,11 @@ func TestConditionalTransportReplaysNotModified(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		body, _ := io.ReadAll(response.Body)
-		response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		closeErr := response.Body.Close()
+		if err != nil || closeErr != nil {
+			t.Fatalf("read cached response: read=%v close=%v", err, closeErr)
+		}
 		if response.StatusCode != http.StatusOK || string(body) != `[1]` || response.Header.Get("Link") == "" {
 			t.Fatalf("request %d: status %d body %q link %q", i, response.StatusCode, body, response.Header.Get("Link"))
 		}
@@ -49,7 +54,9 @@ func TestResponseCacheResetsPerCollectionButRetainsValidators(t *testing.T) {
 			return
 		}
 		w.Header().Set("ETag", `"v1"`)
-		io.WriteString(w, `{"ok":true}`)
+		if _, err := io.WriteString(w, `{"ok":true}`); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer server.Close()
 	cache := NewResponseCache(nil)
@@ -60,7 +67,9 @@ func TestResponseCacheResetsPerCollectionButRetainsValidators(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		response.Body.Close()
+		if err := response.Body.Close(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	get()
 	if cache.Hits() != 0 || len(cache.Updated()) != 1 {

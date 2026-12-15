@@ -101,7 +101,7 @@ func (d *Database) SaveInventory(
 	if err != nil {
 		return fmt.Errorf("begin inventory transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	var observationID int64
 	if err := tx.QueryRowContext(ctx, `

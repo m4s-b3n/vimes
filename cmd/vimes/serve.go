@@ -74,7 +74,7 @@ func serve(ctx context.Context, db *storage.Database, bundle config.Configuratio
 	if err != nil {
 		return fmt.Errorf("listen for health checks: %w", err)
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 
 	metrics, err := telemetry.New(ctx, bundle.Telemetry)
 	if err != nil {

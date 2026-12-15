@@ -273,7 +273,7 @@ func evaluate(ctx context.Context, bundle config.Configuration, factsPath string
 	if err != nil {
 		return fmt.Errorf("open facts: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	var document insights.Findings
 	decoder := json.NewDecoder(io.LimitReader(file, 64<<20))
 	if err := decoder.Decode(&document); err != nil {
@@ -412,7 +412,7 @@ func loadConfig(path string) (config.Configuration, error) {
 	if err != nil {
 		return config.Configuration{}, fmt.Errorf("open configuration: %w", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	return config.Load(file)
 }
 

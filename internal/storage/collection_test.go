@@ -32,13 +32,23 @@ func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
 	}
 	organization := "vimes-collection-test-" + time.Now().UTC().Format("20060102150405.000000000")
 	t.Cleanup(func() {
-		db.db.Exec(`DELETE FROM insight_observations WHERE organization = $1`, organization)
-		db.db.Exec(`DELETE FROM github_response_cache WHERE organization = $1`, organization)
-		db.Close()
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
 	})
 	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		for _, query := range []string{
+			`DELETE FROM insight_observations WHERE organization = $1`,
+			`DELETE FROM github_response_cache WHERE organization = $1`,
+		} {
+			if _, err := db.db.Exec(query, organization); err != nil {
+				t.Error(err)
+			}
+		}
+	})
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("If-None-Match") == `"v1"` {
@@ -46,7 +56,9 @@ func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
 			return
 		}
 		w.Header().Set("ETag", `"v1"`)
-		w.Write([]byte(`{"ok":true}`))
+		if _, err := w.Write([]byte(`{"ok":true}`)); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer server.Close()
 	fetch := func(cache *githubclient.ResponseCache) {
@@ -55,7 +67,9 @@ func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		response.Body.Close()
+		if err := response.Body.Close(); err != nil {
+			t.Fatal(err)
+		}
 		if err := db.SaveResponseCache(ctx, organization, cache, time.Hour); err != nil {
 			t.Fatal(err)
 		}

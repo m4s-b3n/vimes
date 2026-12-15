@@ -147,7 +147,6 @@ func executeDashboardQueries(t *testing.T, db *Database, organization string, na
 				if err := rows.Err(); err != nil {
 					t.Errorf("%s/%s: %v", name, panel.Title, err)
 				}
-				rows.Close()
 			}
 		}
 	}

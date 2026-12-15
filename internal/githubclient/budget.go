@@ -57,7 +57,7 @@ func (b *requestBudget) RoundTrip(req *http.Request) (*http.Response, error) {
 		if req.Method != http.MethodGet || attempt != 0 || response.StatusCode < 500 || response.Header.Get("Retry-After") != "" {
 			return response, nil
 		}
-		response.Body.Close()
+		_ = response.Body.Close()
 		timer := time.NewTimer(time.Second)
 		select {
 		case <-timer.C:

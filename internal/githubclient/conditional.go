@@ -95,7 +95,7 @@ func (t *conditionalTransport) RoundTrip(req *http.Request) (*http.Response, err
 		return nil, err
 	}
 	if ok && response.StatusCode == http.StatusNotModified {
-		response.Body.Close()
+		_ = response.Body.Close()
 		t.cache.mu.Lock()
 		t.cache.hits++
 		t.cache.touched[key] = struct{}{}
@@ -119,7 +119,7 @@ func (t *conditionalTransport) RoundTrip(req *http.Request) (*http.Response, err
 	original := response.Body
 	body, err := io.ReadAll(io.LimitReader(original, maxCachedBody+1))
 	if err != nil {
-		original.Close()
+		_ = original.Close()
 		return nil, err
 	}
 	if len(body) > maxCachedBody {
@@ -127,7 +127,7 @@ func (t *conditionalTransport) RoundTrip(req *http.Request) (*http.Response, err
 		response.Body = readCloser{io.MultiReader(bytes.NewReader(body), original), original}
 		return response, nil
 	}
-	original.Close()
+	_ = original.Close()
 	t.cache.mu.Lock()
 	entry := CachedResponse{ETag: etag, Link: response.Header.Get("Link"), Body: body}
 	t.cache.entries[key] = entry

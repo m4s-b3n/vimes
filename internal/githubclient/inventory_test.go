@@ -90,7 +90,7 @@ func TestListInstalledRepositoriesMarksPartialOnPageError(t *testing.T) {
 
 func TestListInstalledRepositoriesRejectsMissingMetadata(t *testing.T) {
 	lister := &fakeRepositoryLister{pages: []repositoryPage{{
-		repositories: &github.ListRepositories{Repositories: []*github.Repository{{Name: github.String("incomplete")}}},
+		repositories: &github.ListRepositories{Repositories: []*github.Repository{{Name: new("incomplete")}}},
 		response:     testResponse(0),
 	}}}
 
@@ -126,12 +126,12 @@ func TestListInstalledRepositoriesStopsOnRepeatedPage(t *testing.T) {
 
 func testRepository(id int64, name string) *github.Repository {
 	return &github.Repository{
-		ID:            github.Int64(id),
-		Name:          github.String(name),
-		FullName:      github.String("org/" + name),
-		Private:       github.Bool(false),
-		Archived:      github.Bool(false),
-		DefaultBranch: github.String("main"),
+		ID:            new(id),
+		Name:          new(name),
+		FullName:      new("org/" + name),
+		Private:       new(false),
+		Archived:      new(false),
+		DefaultBranch: new("main"),
 	}
 }
 
