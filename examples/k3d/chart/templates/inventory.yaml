@@ -37,22 +37,32 @@ spec:
         fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
-      {{- if .Values.bundledPostgres }}
       initContainers:
+        {{- if .Values.bundledPostgres }}
         - name: wait-postgres
           image: {{ .Values.images.postgres | quote }}
           command: [sh, -ec, "until pg_isready -q -h postgres -U postgres -d vimes; do sleep 2; done"]
+        {{- end }}
         - name: migrate
           image: {{ .Values.images.vimes | quote }}
-          imagePullPolicy: Never
-          args: [migrate, "--database-url-file", /database/url]
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          args: [migrate, --config, /etc/vimes/vimes.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           volumeMounts:
+            - name: vimes-config
+              mountPath: /etc/vimes
+              readOnly: true
             - name: database
               mountPath: /database
               readOnly: true
             - name: ca
               mountPath: /ca
               readOnly: true
+        {{- if .Values.bundledPostgres }}
         - name: grant-reporting
           image: {{ .Values.images.postgres | quote }}
           command: [psql, "-X", "-v", ON_ERROR_STOP=1, "-f", /config/reporting.sql]
@@ -84,31 +94,21 @@ spec:
             - name: config
               mountPath: /config
               readOnly: true
-      {{- end }}
+        {{- end }}
       containers:
-        - name: inventory
+        - name: collect
           image: {{ .Values.images.vimes | quote }}
-          imagePullPolicy: Never
-          args:
-            - collect
-            - --key-file=/app/key.pem
-            - --database-url-file=/database/url
-            - {{ printf "--read-branch-metadata=%t" .Values.readBranchMetadata | quote }}
-            - {{ printf "--request-budget=%v" .Values.requestBudget | quote }}
-          env:
-            - name: GITHUB_ORGANIZATION
-              value: {{ required "organization is required" .Values.organization | quote }}
-            - name: GITHUB_APP_ID
-              valueFrom:
-                secretKeyRef:
-                  name: github-app
-                  key: id
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          args: [collect, --config, /etc/vimes/vimes.yaml]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           volumeMounts:
+            - name: vimes-config
+              mountPath: /etc/vimes
+              readOnly: true
             - name: app
               mountPath: /app
               readOnly: true
@@ -119,6 +119,9 @@ spec:
               mountPath: /ca
               readOnly: true
       volumes:
+        - name: vimes-config
+          configMap:
+            name: vimes-config
         - name: app
           secret:
             secretName: github-app

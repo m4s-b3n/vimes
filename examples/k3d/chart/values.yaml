@@ -2,14 +2,29 @@ images:
   postgres: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
   grafana: grafana/grafana:12.3.8@sha256:b1bfd4d07801edb308c2578a1161acfc75bc580501f5d80d866b1b9a3809d004
   vimes: vimes-local:dev
+imagePullPolicy: Never
 organization: ""
+# Numeric GitHub App ID; not a secret. The private key stays in Secret github-app.
+appID: 0
 dashboard:
   provider: ""
   datasource: ""
+  alerting: ""
+  webhook: ""
+  overview: ""
   inventory: ""
+  compliance: ""
+  actions: ""
+  health: ""
+# Contents of deploy/postgres/reporting-role.sql; used with bundledPostgres.
+reportingSQL: ""
 schedule: "*/30 * * * *"
 readBranchMetadata: false
 requestBudget: 400
+conditionalRequests: false
+retention: 720h
+# Name of a Secret with key `url`; enables webhook alert delivery in bundled Grafana.
+alertWebhookSecret: ""
 bundledPostgres: true
 persistPostgres: false
 bundledGrafana: true

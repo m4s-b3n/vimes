@@ -1,4 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vimes-config
+data:
+  vimes.yaml: |
+    apiVersion: vimes.dev/v1alpha1
+    kind: Configuration
+    github:
+      organization: {{ required "organization is required" .Values.organization | quote }}
+      app:
+        id: {{ required "appID is required" .Values.appID | int64 }}
+        privateKeyFile: /app/key.pem
+    collection:
+      requestBudget: {{ .Values.requestBudget | int }}
+      timeout: 3m
+      readBranchMetadata: {{ .Values.readBranchMetadata }}
+      conditionalRequests: {{ .Values.conditionalRequests }}
+    storage:
+      databaseURLFile: /database/url
+      retention: {{ .Values.retention | quote }}
 {{- if .Values.bundledPostgres }}
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -8,15 +30,7 @@ data:
     local all all trust
     hostssl all all all scram-sha-256
   reporting.sql: |
-    \getenv reader_password REPORTING_PASSWORD
-    SELECT 'CREATE ROLE vimes_grafana LOGIN'
-    WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vimes_grafana') \gexec
-    ALTER ROLE vimes_grafana PASSWORD :'reader_password';
-    REVOKE TEMPORARY ON DATABASE vimes FROM PUBLIC;
-    GRANT USAGE ON SCHEMA public TO vimes_grafana;
-    GRANT SELECT ON public.vimes_inventory_history, public.vimes_repository_history TO vimes_grafana;
-    GRANT SELECT ON public.vimes_collection_health, public.vimes_endpoint_coverage, public.vimes_compliance,
-      public.vimes_runners, public.vimes_runner_groups, public.vimes_actions_jobs TO vimes_grafana;
+    {{- required "reportingSQL is required" .Values.reportingSQL | nindent 4 }}
 {{- end }}
 {{- if .Values.bundledGrafana }}
 ---
@@ -31,12 +45,46 @@ data:
     {{- required "dashboard.datasource is required" .Values.dashboard.datasource | nindent 4 }}
   alerting.yaml: |
     {{- required "dashboard.alerting is required" .Values.dashboard.alerting | nindent 4 }}
-  inventory.json: |
-    {{- required "dashboard.inventory is required" .Values.dashboard.inventory | nindent 4 }}
-  compliance.json: |
-    {{- required "dashboard.compliance is required" .Values.dashboard.compliance | nindent 4 }}
-  actions.json: |
-    {{- required "dashboard.actions is required" .Values.dashboard.actions | nindent 4 }}
-  health.json: |
-    {{- required "dashboard.health is required" .Values.dashboard.health | nindent 4 }}
+  {{- if .Values.alertWebhookSecret }}
+  webhook.yaml: |
+    {{- required "dashboard.webhook is required with alertWebhookSecret" .Values.dashboard.webhook | nindent 4 }}
+  {{- end }}
+{{- else }}
+{{- /* Adopter-managed Grafana: ConfigMaps for the Grafana Helm chart's k8s-sidecar. */}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vimes-grafana-datasource
+  labels:
+    grafana_datasource: "1"
+data:
+  vimes-datasource.yaml: |
+    {{- required "dashboard.datasource is required" .Values.dashboard.datasource | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vimes-grafana-alerting
+  labels:
+    grafana_alert: "1"
+data:
+  vimes-alerting.yaml: |
+    {{- required "dashboard.alerting is required" .Values.dashboard.alerting | nindent 4 }}
 {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vimes-grafana-dashboards
+  {{- if not .Values.bundledGrafana }}
+  labels:
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: Vimes
+  {{- end }}
+data:
+  {{- range $name := list "overview" "inventory" "compliance" "actions" "health" }}
+  {{ $name }}.json: |
+    {{- required (printf "dashboard.%s is required" $name) (index $.Values.dashboard $name) | nindent 4 }}
+  {{- end }}

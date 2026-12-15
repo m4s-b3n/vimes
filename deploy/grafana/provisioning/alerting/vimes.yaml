@@ -11,6 +11,9 @@ groups:
         for: 5m
         noDataState: Alerting
         execErrState: Error
+        labels:
+          product: vimes
+          severity: warning
         annotations:
           summary: No published Vimes collection in 75 minutes
         data:
