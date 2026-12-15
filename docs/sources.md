@@ -52,6 +52,9 @@ permissions, support, licenses, and advisories at implementation time.
 - [actions/checkout](https://github.com/actions/checkout/releases) and
   [actions/setup-go](https://github.com/actions/setup-go/releases): release
   references are pinned to immutable commit SHAs in the Go CI workflow.
+- [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+  and [Docker BuildKit attestations](https://docs.docker.com/build/metadata/attestations/):
+  digest-bound provenance signing and image-attached SBOM generation.
 
 ## Observability
 
@@ -80,11 +83,16 @@ permissions, support, licenses, and advisories at implementation time.
 - [Prometheus OTLP receiver](https://prometheus.io/docs/guides/opentelemetry/)
   and [rule tests](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/):
   receiver flag, endpoint, metric translation, and tested alert timing.
+- [Prometheus community Helm chart](https://github.com/prometheus-community/helm-charts/tree/prometheus-31.3.0/charts/prometheus):
+  static targets, Alertmanager integration, and loading the shared rule file.
 - [Grafana PostgreSQL datasource](https://grafana.com/docs/grafana/latest/datasources/postgres/configure/):
   bundled datasource, TLS modes, and restricted DB role requirement.
 - [Grafana provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/):
   datasource/dashboard definitions as files and environment-variable
   interpolation.
+- [Grafana Generic OAuth](https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/generic-oauth/)
+  and [v13.0.0 connector source](https://github.com/grafana/grafana/blob/v13.0.0/pkg/login/social/connectors/generic_oauth.go):
+  group access and version-specific ID token signature validation settings.
 - [Loki cardinality](https://grafana.com/docs/loki/latest/get-started/labels/cardinality/):
   bounded index labels and structured metadata.
 - [Actions exporter](https://github.com/Labbs/github-actions-exporter):
@@ -127,6 +135,12 @@ permissions, support, licenses, and advisories at implementation time.
 
 - [Helm](https://helm.sh/docs/):
   chart deployment and declarative release configuration.
+- [Argo CD Application specification](https://argo-cd.readthedocs.io/en/stable/user-guide/application-specification/):
+  Git paths and Helm file parameters. The
+  [v3.6.7 renderer](https://github.com/argoproj/argo-cd/blob/v3.6.7/reposerver/repository/repository.go)
+  resolves file parameters relative to the chart within the checkout.
+- [External Secrets Operator API](https://external-secrets.io/latest/api/externalsecret/):
+  explicit key mappings to existing Kubernetes Secret contracts.
 - [k3d](https://k3d.io/stable/):
   local k3s clusters in Docker; not a production HA guarantee.
 - [Actions Runner Controller](https://docs.github.com/en/actions/concepts/runners/actions-runner-controller):

@@ -98,9 +98,20 @@ Depends on milestone 1 evidence.
       PostgreSQL 17 tests verified expiry across all three stores and repeat
       safety. A Job created from the CronJob on k3d deleted an expired synthetic
       scan and kept a recent scan and another organization's row (2026-12-15).
-- Private authenticated endpoints, OIDC integration profile, and threat model.
-- Harden Helm upgrades, security contexts/resource limits, external-secret
-  integration, and examples for existing Argo CD or Flux.
+- [x] [Pilot threat model](threat-model.md) and [private reporting profile](reporting-access.md).
+      k3d verified Grafana denial of anonymous queries and authorized dashboard
+      access. Validate OIDC and user revocation with each adopter's provider.
+- [x] [Argo CD example](../examples/gitops/argocd/README.md) with an
+      organization-scoped deployment and pre-existing infrastructure. Verified
+      sync with Argo CD 3.6.7 and the App key mapping with External Secrets
+      Operator 2.15.0's fake provider. Real provider rotation remains open.
+- [x] [Separate migration and runtime credentials](storage.md#separate-postgresql-roles)
+      for adopter-provided PostgreSQL. Verified the collector's storage
+      operations and denial of schema changes using a non-owner role. An Argo CD
+      sync verified only the migration init container mounted the owner secret.
+- [x] Helm upgrade of the live k3d pilot to revision 15 preserved 24 prior scan
+      records and published a new scan with 13 repositories and 126 sampled jobs.
+      Collector and Grafana returned ready. No schema rollback was tested.
 - [x] Long-running collector with health probes and in-memory installation token
       reuse. On k3d with the live pilot App (2026-12-15), the first sweep
       published 13 repositories with 132 GitHub requests and no `304`s; the
@@ -117,12 +128,17 @@ Depends on milestone 1 evidence.
       synthetic Vimes report; Go tests verified failure and recovery through
       independent scraping, and `promtool` verified alert firing and resolution
       ([integration](self-monitoring.md#integrate-with-prometheus)).
-- Package an optional bundled monitoring profile and validate end-to-end
-  notification delivery with it and an adopter-provided backend.
+- [x] [Optional Prometheus monitoring profile](self-monitoring.md#optional-bundled-monitoring)
+      based on the upstream chart. Prometheus and Alertmanager delivered
+      firing and resolved notifications to a private fixture in k3d.
+      Validate an adopter's actual notification destination before relying on it.
 - Optional `otelcol-contrib` example with the GitHub receiver for activity
   metrics and Actions webhook traces, instead of writing that collection.
-- Focused CI checks, dependency updates, vulnerability/secret scanning, SBOM,
-  signed image/provenance, release notes, and tested support matrix.
+- [x] [Pilot compatibility matrix and candidate workflow](release.md).
+      Go binary scanning, an SPDX SBOM, and BuildKit provenance were tested
+      locally. No image was pushed or signed by the hosted workflow.
+- Get the full default Super-Linter suite passing and verify registry
+  publication and digest attestation in the maintainer's release environment.
 
 Exit: documented and tested failure/recovery behavior, private reporting channel,
 defined support boundaries, and measured initial operating envelope. "Enterprise

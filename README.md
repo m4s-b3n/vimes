@@ -38,6 +38,7 @@ exploration must not become an undocumented production dependency.
 | Understand API coverage and permissions      | [GitHub capabilities](docs/github-capabilities.md)                       |
 | Operate, secure, and size a deployment       | [Operations](docs/operations.md)                                         |
 | Monitor Vimes itself                         | [Self-monitoring](docs/self-monitoring.md)                               |
+| Check tested component versions              | [Pilot compatibility](docs/release.md)                                   |
 | Understand delivery metrics                  | [DORA](docs/dora.md)                                                     |
 | See evidence and remaining work              | [POC report](docs/poc.md) / [Roadmap](docs/roadmap.md)                   |
 | Understand licensing trade-offs              | [Licensing](docs/licensing.md)                                           |
