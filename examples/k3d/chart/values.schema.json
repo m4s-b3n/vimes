@@ -64,6 +64,9 @@
         "properties": {
           "reportingSQL": {
             "minLength": 1
+          },
+          "migrationDatabaseSecret": {
+            "const": ""
           }
         }
       }
@@ -203,6 +206,11 @@
     },
     "persistPostgres": {
       "type": "boolean"
+    },
+    "migrationDatabaseSecret": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$",
+      "maxLength": 63
     },
     "bundledGrafana": {
       "type": "boolean"

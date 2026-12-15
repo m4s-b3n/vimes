@@ -32,6 +32,7 @@ telemetry:
 alertWebhookSecret: ""
 bundledPostgres: true
 persistPostgres: false
+migrationDatabaseSecret: ""
 bundledGrafana: true
 reporting:
   host: postgres:5432

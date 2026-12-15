@@ -17,5 +17,5 @@ Include affected versions or commits, impact, and a minimal sanitized
 reproduction once a private channel is established. No response-time SLA is
 currently offered.
 
-See the proposed [operational security boundaries](docs/operations.md#security-boundaries)
+See the [pilot threat model](docs/threat-model.md), [reporting access profile](docs/reporting-access.md),
 and [release gates](docs/roadmap.md).

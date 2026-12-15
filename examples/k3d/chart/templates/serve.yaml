@@ -62,7 +62,7 @@ spec:
             - name: vimes-config
               mountPath: /etc/vimes
               readOnly: true
-            - name: database
+            - name: migration-database
               mountPath: /database
               readOnly: true
             - name: ca
@@ -172,6 +172,10 @@ spec:
         - name: database
           secret:
             secretName: inventory-database
+            defaultMode: 0440
+        - name: migration-database
+          secret:
+            secretName: {{ default "inventory-database" .Values.migrationDatabaseSecret | quote }}
             defaultMode: 0440
         - name: ca
           configMap:

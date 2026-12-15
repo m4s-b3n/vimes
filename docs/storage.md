@@ -35,8 +35,8 @@ persisting inventory. The chart invokes this command in an init container.
 CLI deployments run it separately from `collect` or `serve`. Use a single
 migration operator; safe concurrent migration coordination is not implemented.
 The prototype currently uses the supplied database role for both migrations
-and inventory writes. Production must separate migration, runtime, and
-read-only reporting roles.
+and inventory writes by default. For adopter-provided PostgreSQL, separate
+the [migration, runtime, and reporting roles](#separate-postgresql-roles).
 
 The migration creates `vimes_inventory_history` and
 `vimes_repository_history` reporting views. The
@@ -54,6 +54,30 @@ excluded from [backups](operations.md#postgresql-recovery). Grafana reads throug
 `vimes_compliance`, `vimes_runners`, `vimes_runner_groups`, `vimes_actions_jobs`,
 `vimes_endpoint_coverage`, and `vimes_collection_health`; grant those views
 explicitly when using an adopter-provided reporting role.
+
+## Separate PostgreSQL roles
+
+For adopter-provided PostgreSQL, use a dedicated database and three logins.
+The migration login owns the database schema. The collector login
+`vimes_collector` is not an owner and must not inherit elevated roles.
+Grafana uses the read-only reporting login.
+
+1. Apply `vimes migrate --database-url-file FILE` using the migration login.
+   As the schema owner, apply [runtime-role.sql](../deploy/postgres/runtime-role.sql)
+   using `psql -X -v ON_ERROR_STOP=1 -f deploy/postgres/runtime-role.sql`.
+   Have the DBA configure [reporting-role.sql](../deploy/postgres/reporting-role.sql)
+   as documented in its header. Review grants again after schema upgrades.
+2. Provide `inventory-database` (`url`) with the collector login and a
+   separate Secret, e.g. `vimes-migration-database` (`url`), with the owner
+   login. Both URLs must use verified TLS. Supply the `postgres-ca` ConfigMap.
+3. Use `bundledPostgres: false` and set
+   `migrationDatabaseSecret: vimes-migration-database`. Only the migration
+   init container mounts that Secret. Collection and purge use only the
+   `inventory-database` Secret. The local bundle keeps its single-role setup.
+
+On disposable PostgreSQL 17, the non-owner collector persisted inventory and
+scan results, read and wrote the cache, ran purge, and was denied access to
+migration state and schema changes.
 
 ## Retention and limits
 

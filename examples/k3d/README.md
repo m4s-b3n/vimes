@@ -133,6 +133,8 @@ in place, because Helm would remove the bundled workloads and their data.
 Both modes still need the `github-app` Secret (`key.pem`). Bundled Grafana
 also needs `grafana-login` (`password`). For bundled PostgreSQL, see the Secret
 and ConfigMap creation commands in [up.sh](up.sh).
+For adopter-provided PostgreSQL, use
+[separate migration and collector logins](../../docs/storage.md#separate-postgresql-roles).
 
 Values for the community Grafana chart, verified with chart 15.0.0 and
 Grafana 12.3.8 in the same namespace as bundled PostgreSQL:

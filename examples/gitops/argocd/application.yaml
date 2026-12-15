@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vimes
+  namespace: argocd
+spec:
+  project: vimes
+  source:
+    repoURL: https://github.com/m4s-b3n/vimes.git
+    targetRevision: REPLACE_WITH_REVIEWED_COMMIT
+    path: examples/k3d/chart
+    helm:
+      valuesObject:
+        organization: example
+        appID: 1
+        collectorMode: serve
+        conditionalRequests: true
+        bundledPostgres: false
+        bundledGrafana: false
+        migrationDatabaseSecret: vimes-migration-database
+        imagePullPolicy: IfNotPresent
+        images:
+          vimes: registry.example.com/platform/vimes@sha256:REPLACE_WITH_IMAGE_DIGEST
+      fileParameters:
+        - name: dashboard.datasource
+          path: ../../../deploy/grafana/provisioning/datasources/vimes.yaml
+        - name: dashboard.alerting
+          path: ../../../deploy/grafana/provisioning/alerting/vimes.yaml
+        - name: dashboard.overview
+          path: ../../../deploy/grafana/dashboards/overview.json
+        - name: dashboard.inventory
+          path: ../../../deploy/grafana/dashboards/inventory.json
+        - name: dashboard.compliance
+          path: ../../../deploy/grafana/dashboards/compliance.json
+        - name: dashboard.actions
+          path: ../../../deploy/grafana/dashboards/actions.json
+        - name: dashboard.health
+          path: ../../../deploy/grafana/dashboards/health.json
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: vimes

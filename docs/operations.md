@@ -28,6 +28,8 @@ uninstall/data preservation, and both-mode release tests.
   A datasource is accessible to its authorized users beyond the visible panels.
 - Keep query/admin routes and dashboards authenticated and private. Use existing
   OIDC/SSO infrastructure where available; no custom identity provider.
+  Follow the [reporting access profile](reporting-access.md) and review the
+  [pilot threat model](threat-model.md).
 - Treat all collected data as private unless deliberately published. The
   deployment audience can see the entire configured scope; GitHub per-user ACL
   inheritance is not implemented.

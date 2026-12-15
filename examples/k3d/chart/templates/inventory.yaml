@@ -44,6 +44,11 @@ spec:
         - name: wait-postgres
           image: {{ .Values.images.postgres | quote }}
           command: [sh, -ec, "until pg_isready -q -h postgres -U postgres -d vimes; do sleep 2; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
         {{- end }}
         - name: migrate
           image: {{ .Values.images.vimes | quote }}
@@ -58,7 +63,7 @@ spec:
             - name: vimes-config
               mountPath: /etc/vimes
               readOnly: true
-            - name: database
+            - name: migration-database
               mountPath: /database
               readOnly: true
             - name: ca
@@ -68,6 +73,11 @@ spec:
         - name: grant-reporting
           image: {{ .Values.images.postgres | quote }}
           command: [psql, "-X", "-v", ON_ERROR_STOP=1, "-f", /config/reporting.sql]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: PGHOST
               value: postgres
@@ -102,6 +112,13 @@ spec:
           image: {{ .Values.images.vimes | quote }}
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           args: [collect, --config, /etc/vimes/vimes.yaml]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -131,6 +148,10 @@ spec:
         - name: database
           secret:
             secretName: inventory-database
+            defaultMode: 0440
+        - name: migration-database
+          secret:
+            secretName: {{ default "inventory-database" .Values.migrationDatabaseSecret | quote }}
             defaultMode: 0440
         {{- if .Values.bundledPostgres }}
         - name: config

@@ -10,6 +10,8 @@ and [ADR-0010](adr/0010-support-bundled-and-external-standard-components.md).
 Use Helm on an existing conformant Kubernetes cluster. Provide a versioned k3d
 configuration for local development/test and use the same chart there.
 Integrate with an adopter's Argo CD or Flux; neither is mandatory.
+For an existing Argo CD installation, see the
+[GitOps pilot profile](../examples/gitops/argocd/README.md).
 
 Go/PostgreSQL/policy evaluation do not technically require Kubernetes. This is
 an explicit product deployment choice, not a language requirement or a claim that
@@ -87,7 +89,8 @@ External Grafana does not imply a username or token may be stored in Git.
 
 ## Acceptance tests
 
-Render both modes and assert external mode produces no component workload,
+See the [pilot compatibility matrix](release.md#pilot-builds-and-compatibility)
+for tested versions. Render both modes and assert external mode produces no component workload,
 Service, PVC, or operator. Test mixed modes (external DB + bundled Grafana),
 restart/upgrade, failed external connectivity, credential rotation, data
 preservation, and identical dashboard/config contracts. Publish a tested version
