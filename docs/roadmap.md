@@ -83,9 +83,11 @@ live App probe is recorded in [the POC report](poc.md#live-github-app-prototype)
 
 Depends on milestone 1 evidence.
 
-- Typed fact contract, versioned baseline, selectors, bounded custom policies
-  in the approved engine,
-  explain/preview/export, and auditable expiring exceptions.
+- [x] Typed fact contract, versioned baseline, selectors, bounded custom
+      policies in the approved engine, explain/preview/export, and auditable
+      expiring exceptions ([policy baseline](configuration.md#implemented-policy-baseline);
+      verified on k3d 2026-12-15: 13 repositories, no unknown findings).
+      Bypass actors and admin enforcement remain open.
 - Explore/export workflow for non-code-first adopters. Evaluate a minimal UI or
   existing tooling before adding a frontend stack; discuss any language expansion.
 - Optional signed webhook ingress, durable acknowledgments, reconciliation, and
@@ -98,7 +100,7 @@ Depends on milestone 1 evidence.
   installation token in memory, so conditional requests can save rate limit.
   Never persist tokens.
 - [x] Put the organization in alert labels so notifications name it directly
-  (one alert instance per organization; verified on k3d).
+      (one alert instance per organization; verified on k3d).
 - SDK telemetry and scrape/OTLP paths validated against one open backend, in
   bundled and external modes; exercise self-monitoring alert delivery.
 - Export aggregated findings (compliance counts per control and status, job
