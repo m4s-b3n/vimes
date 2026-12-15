@@ -6,13 +6,15 @@ datasources:
     type: postgres
     access: proxy
     url: $VIMES_GRAFANA_DB_HOST
-    database: $VIMES_GRAFANA_DB_NAME
     user: $VIMES_GRAFANA_DB_USER
     isDefault: false
     editable: false
     version: 1
     jsonData:
+      database: $VIMES_GRAFANA_DB_NAME
       sslmode: verify-full
+      tlsConfigurationMethod: file-path
+      sslRootCertFile: $VIMES_GRAFANA_DB_CA_FILE
       postgresVersion: 1700
       timescaledb: false
     secureJsonData:

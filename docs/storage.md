@@ -40,11 +40,11 @@ and inventory writes. Production must separate migration, runtime, and
 read-only reporting roles.
 
 The migration creates `vimes_inventory_history` and
-`vimes_repository_history` reporting views. A first dashboard and datasource
-provisioning source are in [`deploy/grafana`](../deploy/grafana), but no chart or
-Grafana runtime has validated them. Before connecting Grafana, provision a
-dedicated login role and grant it only `USAGE` on the reporting schema and
-`SELECT` on these two views. The prototype does not create that role or grants.
+`vimes_repository_history` reporting views. The
+[k3d example](../examples/k3d/README.md) provisions Grafana and a dedicated
+reporting role for its disposable database. When connecting your own Grafana,
+use a dedicated login role with `USAGE` on the reporting schema and `SELECT`
+on these two views, not base tables. The migrations do not create the role.
 
 ## Retention and limits
 

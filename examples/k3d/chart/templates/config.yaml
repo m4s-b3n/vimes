@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+data:
+  pg_hba.conf: |
+    local all all trust
+    hostssl all all all scram-sha-256
+  reporting.sql: |
+    \getenv reader_password REPORTING_PASSWORD
+    CREATE ROLE vimes_grafana LOGIN PASSWORD :'reader_password';
+    REVOKE TEMPORARY ON DATABASE vimes FROM PUBLIC;
+    GRANT USAGE ON SCHEMA public TO vimes_grafana;
+    GRANT SELECT ON public.vimes_inventory_history, public.vimes_repository_history TO vimes_grafana;
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+data:
+  provider.yaml: |
+    {{- required "dashboard.provider is required" .Values.dashboard.provider | nindent 4 }}
+  datasource.yaml: |
+    {{- required "dashboard.datasource is required" .Values.dashboard.datasource | nindent 4 }}
+  inventory.json: |
+    {{- required "dashboard.inventory is required" .Values.dashboard.inventory | nindent 4 }}

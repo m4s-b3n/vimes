@@ -1,13 +1,18 @@
 # Quick start
 
-## Available today
+## Open the inventory dashboard locally
+
+Use the [k3d example](../examples/k3d/README.md) to start PostgreSQL and Grafana,
+run a one-shot inventory using your GitHub App, and port-forward the dashboard.
+It is a disposable local example, not a production deployment.
+
+## Run the CLI without Kubernetes
 
 This repository contains an accepted architectural baseline, an
 [OPA evaluator](poc.md#experiment-4-embedded-go-opa-integration), and an early
 read-only GitHub inventory/snapshot CLI. Inventory history can be written to
-PostgreSQL using an explicit migration command. This is not a runnable monitoring service: there is no scheduler, packaged
-dashboard deployment, product image, chart, or cloud module to install. A
-first inventory dashboard and provisioning files exist as unvalidated source.
+PostgreSQL using an explicit migration command. There is no long-running
+collector, production chart, or cloud module to install.
 The development ADR CLI is separate; see its [setup](adr/README.md#setup).
 
 1. Read [scope](product.md) and [technology choices](evaluation.md).
@@ -117,5 +122,4 @@ implement policy authoring.
 - Self-monitoring exposes collection lag/failures even when reporting is degraded.
 
 See [deployment profiles and ownership](deployment.md) and
-[self-monitoring](self-monitoring.md). No k3d/Helm install commands are published
-until the chart and its local profile actually exist.
+[self-monitoring](self-monitoring.md).

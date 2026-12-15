@@ -4,10 +4,9 @@ An open-source monitoring and observability solution for GitHub.
 
 **Status: accepted design plus early Go prototypes for embedded policy evaluation
 and read-only GitHub evidence collection. The inventory CLI can persist
-normalized repository history to PostgreSQL, and a first Grafana inventory
-dashboard is provisioned as source. There is no persistent monitoring service,
-packaged dashboard deployment, or production deployment yet. Product
-implementation and production validation remain open.
+normalized repository history to PostgreSQL. A disposable k3d example runs
+one inventory scan and provisions a Grafana dashboard. There is no long-running
+monitoring service or production deployment yet.**
 
 ## What we are building
 
@@ -27,6 +26,7 @@ exploration must not become an undocumented production dependency.
 | -------------------------------------------- | ------------------------------------------------------------------------ |
 | Understand scope and terminology             | [Product](docs/product.md)                                               |
 | Try what is available today; plan onboarding | [Quick start](docs/quickstart.md)                                        |
+| Open the local inventory dashboard           | [k3d example](examples/k3d/README.md)                                    |
 | Review the stack and alternatives            | [Evaluation](docs/evaluation.md)                                         |
 | Understand the components and data flow      | [Architecture](docs/architecture.md)                                     |
 | Review the prototype database boundary       | [Storage](docs/storage.md)                                                |

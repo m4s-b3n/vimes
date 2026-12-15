@@ -1,7 +1,8 @@
 # Deployment and infrastructure ownership
 
-Status: accepted design, **not an installable chart or supported infrastructure
-matrix yet**. See [ADR-0006](adr/0006-deploy-on-kubernetes-with-helm-and-k3d.md)
+Status: accepted design, **no production chart or supported infrastructure
+matrix yet**. Try the disposable [k3d example](../examples/k3d/README.md).
+See [ADR-0006](adr/0006-deploy-on-kubernetes-with-helm-and-k3d.md)
 and [ADR-0010](adr/0010-support-bundled-and-external-standard-components.md).
 
 ## Kubernetes-first
