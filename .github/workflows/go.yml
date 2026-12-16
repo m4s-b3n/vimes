@@ -75,7 +75,10 @@ jobs:
           path: dist
       - name: Scan the Linux binary for known Go vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -mode=binary dist/vimes
-      - run: ./dist/vimes validate --config examples/configuration/vimes.yaml
+      - name: Validate the example configuration
+        run: |
+          chmod u+x dist/vimes
+          ./dist/vimes validate --config examples/configuration/vimes.yaml
       - name: Lint the k3d chart in bundled and adopter-provided modes
         run: |
           d=deploy/grafana
