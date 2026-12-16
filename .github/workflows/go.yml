@@ -27,6 +27,7 @@ jobs:
       - uses: ./.github/actions/super-linter # zizmor: ignore[self-repository] actionlint does not yet support the alternative syntax.
         env:
           MULTI_STATUS: "false"
+          ENABLE_GITHUB_PULL_REQUEST_SUMMARY_COMMENT: "false"
           KUBERNETES_KUBECONFORM_OPTIONS: >-
             -schema-location default
             -schema-location schemas/{{.ResourceKind}}.{{.ResourceAPIVersion}}.schema.json
