@@ -88,10 +88,6 @@ Depends on milestone 1 evidence.
       expiring exceptions ([policy baseline](configuration.md#implemented-policy-baseline);
       verified on k3d 2026-12-15: 13 repositories, no unknown findings).
       Bypass actors and admin enforcement remain open.
-- Explore/export workflow for non-code-first adopters. Evaluate a minimal UI or
-  existing tooling before adding a frontend stack; discuss any language expansion.
-- Optional signed webhook ingress, durable acknowledgments, reconciliation, and
-  replay/failure repair with separately scoped App-management access.
 - [x] PostgreSQL logical backup and restore drill with synthetic data,
       including migration verification ([recovery runbook](operations.md#postgresql-recovery)).
 - [x] Hourly organization-scoped retention job, independent of GitHub collection.
@@ -121,6 +117,10 @@ Depends on milestone 1 evidence.
       Tokens are never persisted.
 - [x] Put the organization in alert labels so notifications name it directly
       (one alert instance per organization; verified on k3d).
+- [x] Verify the five dashboards in an authenticated Chromium walkthrough on
+      the live k3d pilot. All 67 query responses returned without errors.
+      The Overview separates unverified findings from confirmed failures and
+      links to the four detail boards.
 - [x] Export bounded collection, compliance, and sampled Actions aggregates as
       OTel metrics, with a private Prometheus scrape endpoint and optional OTLP/HTTP
       endpoint. The pilot scrape reported 13 repositories, and a unit test
@@ -134,13 +134,20 @@ Depends on milestone 1 evidence.
       based on the upstream chart. Prometheus and Alertmanager delivered
       firing and resolved notifications to a private fixture in k3d.
       Validate an adopter's actual notification destination before relying on it.
-- Optional `otelcol-contrib` example with the GitHub receiver for activity
-  metrics and Actions webhook traces, instead of writing that collection.
 - [x] [Pilot compatibility matrix and candidate workflow](release.md).
       Go binary scanning, an SPDX SBOM, and BuildKit provenance were tested
       locally. No image was pushed or signed by the hosted workflow.
 - Get the full default Super-Linter suite passing and verify registry
   publication and digest attestation in the maintainer's release environment.
+
+Deferred beyond the polling pilot:
+
+- Explore/export UI for non-code-first adopters. Evaluate existing tooling
+  before adding a frontend stack; discuss any language expansion.
+- Optional signed webhook ingress, durable acknowledgments, reconciliation, and
+  replay/failure repair with separately scoped App-management access.
+- Optional `otelcol-contrib` example with the GitHub receiver for activity
+  metrics and Actions webhook traces.
 
 Exit: documented and tested failure/recovery behavior, private reporting channel,
 defined support boundaries, and measured initial operating envelope. "Enterprise

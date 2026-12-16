@@ -49,6 +49,8 @@ LEFT JOIN LATERAL (
         JSONB_TO_RECORDSET(s.report -> 'controls')
             AS c (id text, title text, severity text)
     WHERE c.id = f.control
+    ORDER BY c.title, c.severity
+    LIMIT 1
 ) AS c ON true;
 
 CREATE VIEW vimes_controls AS
