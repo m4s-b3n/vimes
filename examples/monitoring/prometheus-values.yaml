@@ -1,0 +1,41 @@
+rbac:
+  create: false
+
+server:
+  automountServiceAccountToken: false
+  alertmanagers:
+    - static_configs:
+        - targets: [vimes-monitoring-alertmanager:9093]
+  persistentVolume:
+    enabled: false
+  retention: 1d
+  retentionSize: 512MB
+
+alertmanager:
+  persistence:
+    enabled: false
+kube-state-metrics:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+
+scrapeConfigs:
+  kubernetes-api-servers: { enabled: false }
+  kubernetes-nodes: { enabled: false }
+  kubernetes-nodes-cadvisor: { enabled: false }
+  kubernetes-service-endpoints: { enabled: false }
+  kubernetes-service-endpoints-slow: { enabled: false }
+  prometheus-pushgateway: { enabled: false }
+  kubernetes-services: { enabled: false }
+  kubernetes-pods: { enabled: false }
+  kubernetes-pods-slow: { enabled: false }
+  vimes:
+    static_configs:
+      - targets: [collector.vimes.svc:8080]
+
+serverFiles:
+  prometheus.yml:
+    rule_files:
+      - /etc/config/vimes.yaml

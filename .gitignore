@@ -1,0 +1,39 @@
+# Local credentials. Commit references or clearly named examples, never secrets.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local runtime state, downloads, logs, and disposable experiments.
+/.local/
+/.vimes/
+/tmp/
+/poc/
+
+# Generated Go binaries, coverage, and release output.
+/bin/
+/dist/
+/coverage/
+/coverage.out
+*.test
+
+# Local infrastructure state and secret-bearing variable files.
+# Keep dependency lockfiles (including .terraform.lock.hcl) version-controlled.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.json.example
+
+# Super-linter outputs
+super-linter-output
+super-linter.log
+
+# GitHub Actions leftovers
+github_conf

@@ -1,0 +1,5 @@
+paths:
+  .github/workflows/go.yml:
+    ignore:
+      # actionlint cannot load outputs declared by the external shared workflow.
+      - '^property "(published|git-tag)" is not defined in object type \{\} \[expression\]$'

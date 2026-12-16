@@ -1,0 +1,1444 @@
+{
+  "uid": "vimes-actions",
+  "title": "Vimes - Actions and runners",
+  "description": "Self-hosted runner fleet and sampled workflow job outcomes. Job figures sample recent runs per repository; they are indicators, not fleet-wide SLOs.",
+  "tags": ["vimes"],
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "5m",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "version": 1,
+  "links": [
+    {
+      "title": "Vimes dashboards",
+      "type": "dashboards",
+      "tags": ["vimes"],
+      "asDropdown": true,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "organization",
+        "label": "Organization",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "vimes-postgres"
+        },
+        "definition": "SELECT DISTINCT organization FROM vimes_collection_health ORDER BY organization;",
+        "query": "SELECT DISTINCT organization FROM vimes_collection_health ORDER BY organization;",
+        "refresh": 1,
+        "sort": 1,
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "current": {}
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Self-hosted runners",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*)  AS value FROM vimes_runners WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 1
+    },
+    {
+      "type": "stat",
+      "title": "Online",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE status = 'online') AS value FROM vimes_runners WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 2
+    },
+    {
+      "type": "stat",
+      "title": "Offline",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 7,
+        "y": 0,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE status <> 'online') AS value FROM vimes_runners WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 3
+    },
+    {
+      "type": "stat",
+      "title": "Busy",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 0,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE busy) AS value FROM vimes_runners WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 4
+    },
+    {
+      "type": "stat",
+      "title": "Jobs",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 13,
+        "y": 0,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH jobs AS (SELECT DISTINCT ON (repository, id) * FROM vimes_actions_jobs WHERE organization = ${organization:sqlstring} ORDER BY repository, id, observed_at DESC, observation_id DESC)\nSELECT count(*) AS value FROM jobs WHERE $__timeFilter(created_at)",
+          "refId": "A"
+        }
+      ],
+      "description": "Distinct sampled workflow jobs created in the time range.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 5
+    },
+    {
+      "type": "stat",
+      "title": "Failure rate",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH jobs AS (SELECT DISTINCT ON (repository, id) * FROM vimes_actions_jobs WHERE organization = ${organization:sqlstring} ORDER BY repository, id, observed_at DESC, observation_id DESC)\nSELECT 100.0 * count(*) FILTER (WHERE conclusion IN ('failure', 'timed_out', 'startup_failure')) / NULLIF(count(*) FILTER (WHERE (conclusion = 'success' OR conclusion IN ('failure', 'timed_out', 'startup_failure'))), 0) AS value\nFROM jobs WHERE $__timeFilter(created_at)",
+          "refId": "A"
+        }
+      ],
+      "description": "Failed, timed-out, or startup-failed jobs as a share of jobs that succeeded or failed, from sampled recent runs in the selected time range. Cancelled and skipped jobs are excluded.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 25
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 6
+    },
+    {
+      "type": "stat",
+      "title": "p95 queue wait",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH jobs AS (SELECT DISTINCT ON (repository, id) * FROM vimes_actions_jobs WHERE organization = ${organization:sqlstring} ORDER BY repository, id, observed_at DESC, observation_id DESC)\nSELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY wait_seconds) AS value FROM jobs WHERE $__timeFilter(created_at)",
+          "refId": "A"
+        }
+      ],
+      "description": "95th percentile time from job creation to start.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 300
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false
+      },
+      "id": 7
+    },
+    {
+      "type": "piechart",
+      "title": "Runner status",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) FILTER (WHERE status = 'online' AND NOT COALESCE(busy, false)) AS \"Idle\",\n  count(*) FILTER (WHERE status = 'online' AND busy) AS \"Busy\", count(*) FILTER (WHERE status <> 'online') AS \"Offline\"\nFROM vimes_runners WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Idle"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Busy"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Offline"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": ["value"],
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "values": ["value"]
+        },
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "id": 8
+    },
+    {
+      "type": "piechart",
+      "title": "Job outcomes",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 5,
+        "w": 6,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH jobs AS (SELECT DISTINCT ON (repository, id) * FROM vimes_actions_jobs WHERE organization = ${organization:sqlstring} ORDER BY repository, id, observed_at DESC, observation_id DESC)\nSELECT count(*) FILTER (WHERE conclusion = 'success') AS \"Succeeded\", count(*) FILTER (WHERE conclusion IN ('failure', 'timed_out', 'startup_failure')) AS \"Failed\",\n  count(*) FILTER (WHERE conclusion = 'cancelled') AS \"Cancelled\", count(*) FILTER (WHERE conclusion = 'skipped') AS \"Skipped\"\nFROM jobs WHERE $__timeFilter(created_at)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Succeeded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cancelled"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Skipped"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#c8c8c8"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "pieType": "donut",
+        "displayLabels": ["value"],
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "values": ["value"]
+        },
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "id": 9
+    },
+    {
+      "type": "timeseries",
+      "title": "Jobs by outcome",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH jobs AS (SELECT DISTINCT ON (repository, id) * FROM vimes_actions_jobs WHERE organization = ${organization:sqlstring} ORDER BY repository, id, observed_at DESC, observation_id DESC)\nSELECT $__timeGroupAlias(created_at, $__interval),\n  count(*) FILTER (WHERE conclusion = 'success') AS \"Succeeded\",\n  count(*) FILTER (WHERE conclusion IN ('failure', 'timed_out', 'startup_failure')) AS \"Failed\",\n  count(*) FILTER (WHERE conclusion = 'cancelled') AS \"Cancelled\",\n  count(*) FILTER (WHERE conclusion IS NULL OR conclusion = '' OR conclusion NOT IN ('success', 'failure', 'timed_out', 'startup_failure', 'cancelled')) AS \"Other\"\nFROM jobs WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 2,
+            "fillOpacity": 80,
+            "pointSize": 6,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "barAlignment": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Succeeded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cancelled"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "1h",
+      "maxDataPoints": 42,
+      "id": 10
+    },
+    {
+      "type": "barchart",
+      "title": "Slowest queues (top 10)",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH jobs AS (SELECT DISTINCT ON (repository, id) * FROM vimes_actions_jobs WHERE organization = ${organization:sqlstring} ORDER BY repository, id, observed_at DESC, observation_id DESC)\nSELECT CASE WHEN length(label) > 30 THEN left(label, 29) || '\u2026' ELSE label END AS workflow,\n  percentile_cont(0.95) WITHIN GROUP (ORDER BY wait_seconds) AS \"p95 queue wait\",\n  percentile_cont(0.5) WITHIN GROUP (ORDER BY wait_seconds) AS \"median queue wait\"\nFROM (SELECT *, split_part(repository, '/', 2) || ' \u00b7 ' || workflow_name AS label FROM jobs) AS labelled WHERE $__timeFilter(created_at) AND wait_seconds IS NOT NULL\nGROUP BY 1 ORDER BY 2 DESC LIMIT 10",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95 queue wait"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "median queue wait"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "barWidth": 0.7,
+        "groupWidth": 0.8,
+        "showValue": "auto",
+        "stacking": "none",
+        "xTickLabelMaxLength": 0,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 11
+    },
+    {
+      "type": "barchart",
+      "title": "Longest jobs (p95 duration, top 10)",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH jobs AS (SELECT DISTINCT ON (repository, id) * FROM vimes_actions_jobs WHERE organization = ${organization:sqlstring} ORDER BY repository, id, observed_at DESC, observation_id DESC)\nSELECT CASE WHEN length(label) > 30 THEN left(label, 29) || '\u2026' ELSE label END AS workflow,\n  percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_seconds) AS \"p95 duration\",\n  percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_seconds) AS \"median duration\"\nFROM (SELECT *, split_part(repository, '/', 2) || ' \u00b7 ' || workflow_name AS label FROM jobs) AS labelled WHERE $__timeFilter(created_at) AND duration_seconds IS NOT NULL\nGROUP BY 1 ORDER BY 2 DESC LIMIT 10",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95 duration"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "median duration"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "barWidth": 0.7,
+        "groupWidth": 0.8,
+        "showValue": "auto",
+        "stacking": "none",
+        "xTickLabelMaxLength": 0,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 12
+    },
+    {
+      "type": "table",
+      "title": "Recent failed jobs",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH jobs AS (SELECT DISTINCT ON (repository, id) * FROM vimes_actions_jobs WHERE organization = ${organization:sqlstring} ORDER BY repository, id, observed_at DESC, observation_id DESC)\nSELECT completed_at, repository, workflow_name AS workflow, name AS job, run_attempt AS attempt, runner_name AS runner, conclusion, link\nFROM jobs WHERE conclusion IN ('failure', 'timed_out', 'startup_failure') AND $__timeFilter(created_at) ORDER BY completed_at DESC NULLS LAST LIMIT 100",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "link"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open job and logs on GitHub",
+                    "url": "${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              },
+              {
+                "id": "displayName",
+                "value": "GitHub"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "regex",
+                    "options": {
+                      "pattern": ".+",
+                      "result": {
+                        "text": "Open logs"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "conclusion"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "failure": {
+                        "text": "failure",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "timed_out": {
+                        "text": "timed out",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "startup_failure": {
+                        "text": "startup failure",
+                        "color": "red",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 13
+    },
+    {
+      "type": "table",
+      "title": "Self-hosted runners",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT scope, name, os, status, busy FROM vimes_runners\nWHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) ORDER BY status DESC, scope, name",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "online": {
+                        "text": "online",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "offline": {
+                        "text": "offline",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 14
+    },
+    {
+      "type": "table",
+      "title": "Runner groups and access",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT name, visibility, runners, repositories AS \"explicitly selected repositories\" FROM vimes_runner_groups\nWHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) ORDER BY name",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "visibility"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "all": {
+                        "text": "all repositories",
+                        "color": "orange",
+                        "index": 0
+                      },
+                      "selected": {
+                        "text": "selected",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "private": {
+                        "text": "private",
+                        "color": "green",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 15
+    },
+    {
+      "type": "table",
+      "title": "Actions and runner evidence gaps",
+      "datasource": {
+        "type": "postgres",
+        "uid": "vimes-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "vimes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT scope, source, status, count(*) AS samples FROM vimes_endpoint_coverage\nWHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status NOT IN ('available', 'absent')\n  AND source IN ('runners', 'runner groups', 'group runners', 'group selected repositories', 'workflow runs', 'workflow jobs', 'Actions settings')\nGROUP BY scope, source, status ORDER BY source, scope, status",
+          "refId": "A"
+        }
+      ],
+      "description": "Sources Vimes could not fully read. Red usually means a missing GitHub App permission or plan limit. Orange is retried or ambiguous: a plain 404 can mean absent or hidden. Blue is a bounded sample by design.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "forbidden_or_plan_limited": {
+                        "text": "forbidden or plan-limited",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "unauthorized": {
+                        "text": "unauthorized",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "invalid_response": {
+                        "text": "invalid response",
+                        "color": "red",
+                        "index": 2
+                      },
+                      "request_error": {
+                        "text": "request error",
+                        "color": "red",
+                        "index": 3
+                      },
+                      "not_found_or_hidden": {
+                        "text": "not found or hidden",
+                        "color": "orange",
+                        "index": 4
+                      },
+                      "request_budget_exhausted": {
+                        "text": "budget exhausted - retried next scan",
+                        "color": "orange",
+                        "index": 5
+                      },
+                      "rate_limited": {
+                        "text": "rate limited - retried next scan",
+                        "color": "orange",
+                        "index": 6
+                      },
+                      "transient_error": {
+                        "text": "transient error - retried next scan",
+                        "color": "orange",
+                        "index": 7
+                      },
+                      "carried_forward": {
+                        "text": "carried forward from earlier scan",
+                        "color": "orange",
+                        "index": 8
+                      },
+                      "sampled": {
+                        "text": "sampled by design",
+                        "color": "blue",
+                        "index": 9
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 16
+    }
+  ]
+}

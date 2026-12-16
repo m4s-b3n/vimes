@@ -1,0 +1,21 @@
+apiVersion: 1
+
+datasources:
+  - name: Vimes PostgreSQL
+    uid: vimes-postgres
+    type: postgres
+    access: proxy
+    url: $VIMES_GRAFANA_DB_HOST
+    user: $VIMES_GRAFANA_DB_USER
+    isDefault: false
+    editable: false
+    version: 1
+    jsonData:
+      database: $VIMES_GRAFANA_DB_NAME
+      sslmode: verify-full
+      tlsConfigurationMethod: file-path
+      sslRootCertFile: $VIMES_GRAFANA_DB_CA_FILE
+      postgresVersion: 1700
+      timescaledb: false
+    secureJsonData:
+      password: $VIMES_GRAFANA_DB_PASSWORD

@@ -1,0 +1,11 @@
+groups:
+  - name: vimes
+    rules:
+      - alert: VimesOTLPExportFailing
+        expr: vimes_telemetry_otlp_export_consecutive_failures >= 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Vimes cannot export OpenTelemetry metrics
+          description: Check collector logs, network reachability, and OTLP receiver health.

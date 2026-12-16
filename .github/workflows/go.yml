@@ -1,0 +1,213 @@
+name: Go
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish a release and attested image after all checks pass
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Load repository lint configuration
+        run: grep -vE '^[[:space:]]*(#|$)' .github/linters/.super-linter.env >> "$GITHUB_ENV"
+      - uses: ./.github/actions/super-linter # zizmor: ignore[self-repository] actionlint does not yet support the alternative syntax.
+        env:
+          MULTI_STATUS: "false"
+          ENABLE_GITHUB_PULL_REQUEST_SUMMARY_COMMENT: "false"
+          KUBERNETES_KUBECONFORM_OPTIONS: >-
+            -schema-location default
+            -schema-location schemas/{{.ResourceKind}}.{{.ResourceAPIVersion}}.schema.json
+            -schema-location schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+            -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/c8d113b36f975e6aa942b34a80a2074d242dea08/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+
+  build:
+    name: Test and build Go binary
+    needs: [lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' }}
+    uses: infinite-automations/workflows/.github/workflows/build-go.yml@ad1ff25bd233a9e84ef38e714deb713430295dbe # Go build workflow
+    with:
+      binary-package: ./cmd/vimes
+      binary-name: vimes
+      goos: linux
+      goarch: amd64
+      publish-output: dist
+      upload-artifact-name: vimes-linux-amd64
+    permissions:
+      actions: read
+      contents: read
+
+  checks:
+    name: Security, configuration, and Helm checks
+    needs: [lint, build]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vimes-linux-amd64
+          path: dist
+      - name: Scan the Linux binary for known Go vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -mode=binary dist/vimes
+      - name: Validate the example configuration
+        run: |
+          chmod u+x dist/vimes
+          ./dist/vimes validate --config examples/configuration/vimes.yaml
+      - name: Lint the k3d chart in bundled and adopter-provided modes
+        run: |
+          d=deploy/grafana
+          args=(--set-string organization=example --set appID=1
+            --set-file "dashboard.provider=$d/provisioning/dashboards/vimes.yaml"
+            --set-file "dashboard.datasource=$d/provisioning/datasources/vimes.yaml"
+            --set-file "dashboard.alerting=$d/provisioning/alerting/vimes.yaml"
+            --set-file "dashboard.webhook=$d/provisioning/alerting/webhook.yaml"
+            --set-file reportingSQL=deploy/postgres/reporting-role.sql)
+          for name in overview inventory compliance actions health; do
+            args+=(--set-file "dashboard.$name=$d/dashboards/$name.json")
+          done
+          helm lint --strict examples/k3d/chart "${args[@]}"
+          helm lint --strict examples/k3d/chart "${args[@]}" --set collectorMode=serve
+          helm lint --strict examples/k3d/chart "${args[@]}" --set collectorMode=serve \
+            --set-string telemetry.otlpEndpoint=https://collector.example/v1/metrics \
+            --set-string telemetry.headersSecret=otlp-headers
+          helm lint --strict examples/k3d/chart "${args[@]}" --set alertWebhookSecret=alert-webhook
+          helm lint --strict examples/k3d/chart "${args[@]}" --set bundledGrafana=false
+          helm lint --strict examples/k3d/chart "${args[@]}" --set bundledPostgres=false
+          helm lint --strict examples/k3d/chart "${args[@]}" --set collectorMode=serve \
+            --set bundledPostgres=false,bundledGrafana=false,migrationDatabaseSecret=vimes-migration-database
+
+  docker-check:
+    name: Build container without publishing
+    needs: [lint, build, checks]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.build.result == 'success' && needs.checks.result == 'success' }}
+    uses: infinite-automations/workflows/.github/workflows/docker.yml@ad1ff25bd233a9e84ef38e714deb713430295dbe # Docker workflow
+    with:
+      image: ghcr.io/${{ github.repository }}
+      context: .
+      file: examples/k3d/Dockerfile
+      download-artifact-name: vimes-linux-amd64
+      download-artifact-path: dist
+      push: false
+    permissions:
+      contents: read
+      packages: write
+
+  release:
+    name: Release
+    needs: [lint, build, checks, docker-check, release-approval]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.lint.result == 'success' &&
+        needs.build.result == 'success' &&
+        needs.checks.result == 'success' &&
+        needs.docker-check.result == 'success' &&
+        needs.release-approval.result == 'success' &&
+        github.event_name == 'workflow_dispatch' &&
+        inputs.publish_release &&
+        github.ref == 'refs/heads/main' &&
+        github.ref_protected
+      }}
+    uses: infinite-automations/workflows/.github/workflows/release.yml@ff21bbb4b770d07a0ffe4203d7f5f76cf6b70d70
+    with:
+      dry-run: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+  release-approval:
+    name: Approve release
+    needs: [lint, build, checks, docker-check]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.lint.result == 'success' &&
+        needs.build.result == 'success' &&
+        needs.checks.result == 'success' &&
+        needs.docker-check.result == 'success' &&
+        github.event_name == 'workflow_dispatch' &&
+        inputs.publish_release &&
+        github.ref == 'refs/heads/main' &&
+        github.ref_protected
+      }}
+    environment: release
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo "Release environment approval granted."
+
+  release-dry-run:
+    name: Release dry-run
+    needs: [lint, build, checks, docker-check]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.lint.result == 'success' &&
+        needs.build.result == 'success' &&
+        needs.checks.result == 'success' &&
+        needs.docker-check.result == 'success' &&
+        !(
+          github.event_name == 'workflow_dispatch' &&
+          inputs.publish_release &&
+          github.ref == 'refs/heads/main' &&
+          github.ref_protected
+        )
+      }}
+    uses: infinite-automations/workflows/.github/workflows/release.yml@ff21bbb4b770d07a0ffe4203d7f5f76cf6b70d70
+    with:
+      dry-run: true
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+  publish:
+    name: Publish release image
+    needs: [build, release]
+    if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
+    uses: infinite-automations/workflows/.github/workflows/docker.yml@ad1ff25bd233a9e84ef38e714deb713430295dbe # Docker workflow
+    with:
+      ref: ${{ needs.release.outputs.git-tag }}
+      image: ghcr.io/${{ github.repository }}
+      context: .
+      file: examples/k3d/Dockerfile
+      tags: |
+        type=raw,value=${{ needs.release.outputs.git-tag }}
+        type=sha,format=long
+      download-artifact-name: vimes-linux-amd64
+      download-artifact-path: dist
+      auto-tags: false
+      attest: true
+      push: true
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write

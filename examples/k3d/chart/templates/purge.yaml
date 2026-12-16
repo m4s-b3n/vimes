@@ -1,0 +1,64 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: purge-expired
+spec:
+  schedule: "17 * * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: purge
+              image: {{ .Values.images.vimes | quote }}
+              imagePullPolicy: {{ .Values.imagePullPolicy }}
+              args: [purge, --config, /etc/vimes/vimes.yaml]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: "1"
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: vimes-config
+                  mountPath: /etc/vimes
+                  readOnly: true
+                - name: database
+                  mountPath: /database
+                  readOnly: true
+                - name: ca
+                  mountPath: /ca
+                  readOnly: true
+          volumes:
+            - name: vimes-config
+              configMap:
+                name: vimes-config
+            - name: database
+              secret:
+                secretName: inventory-database
+                defaultMode: 0440
+            - name: ca
+              configMap:
+                name: postgres-ca

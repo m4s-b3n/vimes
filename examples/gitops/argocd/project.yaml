@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: vimes
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/m4s-b3n/vimes.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: vimes
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Service
+    - group: apps
+      kind: Deployment
+    - group: batch
+      kind: CronJob

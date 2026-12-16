@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../schemas/configuration.v1alpha1.schema.json
+# Validate offline: go run ./cmd/vimes validate --config examples/configuration/vimes.yaml
+apiVersion: vimes.dev/v1alpha1
+kind: Configuration
+github:
+  organization: my-org
+  app:
+    id: 123456
+    privateKeyFile: /var/run/secrets/vimes/github-app/key.pem
+collection:
+  requestBudget: 400
+  timeout: 3m
+  interval: 30m
+  readBranchMetadata: false
+  conditionalRequests: false
+storage:
+  databaseURLFile: /var/run/secrets/vimes/database/url
+  retention: 720h
+# Optional. Without `policy`, the default baseline (vimes.dev/baseline/v1alpha1) runs.
+policy:
+  controls:
+    approvals-required:
+      parameters: { minApprovals: 2 }
+    signed-commits-required:
+      enabled: true
+      repositories:
+        visibility: [public]
+    force-push-blocked:
+      repositories:
+        exclude: ["sandbox-*"]
+  custom:
+    - id: no-public-archives
+      title: Archived repositories are private
+      severity: low
+      repositories: { includeArchived: true }
+      rego: |
+        package vimes.main
+
+        result := {"status": "pass", "reason": "Archived repository is private"} if {
+          input.repository.visibility != "public"
+        } else := {"status": "fail", "reason": "Archived repository is still public"} if {
+          input.repository.archived
+        } else := {"status": "not_applicable", "reason": "Active repository"}
+  exceptions:
+    - control: status-checks-required
+      repository: legacy-app
+      reason: No CI yet; migration tracked in the platform backlog
+      expires: 2027-03-31
+      reference: https://github.com/my-org/platform/issues/42

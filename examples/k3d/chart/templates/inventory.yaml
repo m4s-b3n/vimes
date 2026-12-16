@@ -1,0 +1,164 @@
+{{- define "vimes-local.collectionJob" }}
+  backoffLimit: 0
+  activeDeadlineSeconds: 240
+  template:
+    spec:
+{{ include "vimes-local.collectorPod" . }}
+{{- end }}
+{{- if eq .Values.collectorMode "cronjob" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: collect-initial-{{ .Release.Revision }}
+spec:
+{{ include "vimes-local.collectionJob" . }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: collect
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+{{ include "vimes-local.collectionJob" . | indent 4 }}
+{{- end }}
+{{- define "vimes-local.collectorPod" }}
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        {{- if .Values.bundledPostgres }}
+        - name: wait-postgres
+          image: {{ .Values.images.postgres | quote }}
+          command: [sh, -ec, "until pg_isready -q -h postgres -U postgres -d vimes; do sleep 2; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+        {{- end }}
+        - name: migrate
+          image: {{ .Values.images.vimes | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          args: [migrate, --config, /etc/vimes/vimes.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: vimes-config
+              mountPath: /etc/vimes
+              readOnly: true
+            - name: migration-database
+              mountPath: /database
+              readOnly: true
+            - name: ca
+              mountPath: /ca
+              readOnly: true
+        {{- if .Values.bundledPostgres }}
+        - name: grant-reporting
+          image: {{ .Values.images.postgres | quote }}
+          command: [psql, "-X", "-v", ON_ERROR_STOP=1, "-f", /config/reporting.sql]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGDATABASE
+              value: vimes
+            - name: PGUSER
+              value: postgres
+            - name: PGSSLMODE
+              value: verify-full
+            - name: PGSSLROOTCERT
+              value: /ca/ca.crt
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-admin
+                  key: password
+            - name: REPORTING_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-reporting
+                  key: password
+          volumeMounts:
+            - name: ca
+              mountPath: /ca
+              readOnly: true
+            - name: config
+              mountPath: /config
+              readOnly: true
+        {{- end }}
+      containers:
+        - name: collect
+          image: {{ .Values.images.vimes | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          args: [collect, --config, /etc/vimes/vimes.yaml]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: vimes-config
+              mountPath: /etc/vimes
+              readOnly: true
+            - name: app
+              mountPath: /app
+              readOnly: true
+            - name: database
+              mountPath: /database
+              readOnly: true
+            - name: ca
+              mountPath: /ca
+              readOnly: true
+      volumes:
+        - name: vimes-config
+          configMap:
+            name: vimes-config
+        - name: app
+          secret:
+            secretName: github-app
+            defaultMode: 0440
+        - name: database
+          secret:
+            secretName: inventory-database
+            defaultMode: 0440
+        - name: migration-database
+          secret:
+            secretName: {{ default "inventory-database" .Values.migrationDatabaseSecret | quote }}
+            defaultMode: 0440
+        {{- if .Values.bundledPostgres }}
+        - name: config
+          configMap:
+            name: postgres-config
+        {{- end }}
+        - name: ca
+          configMap:
+            name: postgres-ca
+{{- end }}

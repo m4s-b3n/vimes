@@ -1,0 +1,290 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "organization",
+    "appID",
+    "schedule",
+    "requestBudget",
+    "readBranchMetadata",
+    "images",
+    "dashboard"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "bundledGrafana": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "dashboard": {
+            "required": [
+              "provider",
+              "datasource",
+              "alerting",
+              "overview",
+              "inventory",
+              "compliance",
+              "actions",
+              "health"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "dashboard": {
+            "required": [
+              "datasource",
+              "alerting",
+              "overview",
+              "inventory",
+              "compliance",
+              "actions",
+              "health"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "bundledPostgres": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reportingSQL": {
+            "minLength": 1
+          },
+          "migrationDatabaseSecret": {
+            "const": ""
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "alertWebhookSecret": {
+            "minLength": 1
+          }
+        },
+        "required": ["alertWebhookSecret"]
+      },
+      "then": {
+        "properties": {
+          "dashboard": {
+            "required": ["webhook"],
+            "properties": {
+              "webhook": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "telemetry": {
+            "properties": {
+              "otlpEndpoint": {
+                "minLength": 1
+              }
+            },
+            "required": ["otlpEndpoint"]
+          }
+        },
+        "required": ["telemetry"]
+      },
+      "then": {
+        "properties": {
+          "collectorMode": {
+            "const": "serve"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "telemetry": {
+            "properties": {
+              "headersSecret": {
+                "minLength": 1
+              }
+            },
+            "required": ["headersSecret"]
+          }
+        },
+        "required": ["telemetry"]
+      },
+      "then": {
+        "properties": {
+          "telemetry": {
+            "properties": {
+              "otlpEndpoint": {
+                "minLength": 1
+              }
+            },
+            "required": ["otlpEndpoint"]
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "organization": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"
+    },
+    "appID": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "schedule": {
+      "type": "string",
+      "minLength": 1
+    },
+    "interval": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(s|m|h)$"
+    },
+    "collectorMode": {
+      "enum": ["cronjob", "serve"]
+    },
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "otlpEndpoint": {
+          "type": "string"
+        },
+        "headersSecret": {
+          "type": "string",
+          "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"
+        }
+      }
+    },
+    "requestBudget": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2000
+    },
+    "readBranchMetadata": {
+      "type": "boolean"
+    },
+    "conditionalRequests": {
+      "type": "boolean"
+    },
+    "retention": {
+      "type": "string",
+      "pattern": "^[0-9]+h$"
+    },
+    "alertWebhookSecret": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"
+    },
+    "reportingSQL": {
+      "type": "string"
+    },
+    "imagePullPolicy": {
+      "enum": ["Always", "IfNotPresent", "Never"]
+    },
+    "bundledPostgres": {
+      "type": "boolean"
+    },
+    "persistPostgres": {
+      "type": "boolean"
+    },
+    "migrationDatabaseSecret": {
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$",
+      "maxLength": 63
+    },
+    "bundledGrafana": {
+      "type": "boolean"
+    },
+    "reporting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "database", "user"],
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "database": {
+          "type": "string",
+          "minLength": 1
+        },
+        "user": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vimes", "postgres", "grafana"],
+      "properties": {
+        "vimes": {
+          "type": "string",
+          "minLength": 1
+        },
+        "postgres": {
+          "type": "string",
+          "minLength": 1
+        },
+        "grafana": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "datasource": {
+          "type": "string"
+        },
+        "alerting": {
+          "type": "string"
+        },
+        "webhook": {
+          "type": "string"
+        },
+        "inventory": {
+          "type": "string"
+        },
+        "compliance": {
+          "type": "string"
+        },
+        "actions": {
+          "type": "string"
+        },
+        "health": {
+          "type": "string"
+        },
+        "overview": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

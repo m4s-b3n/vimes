@@ -1,0 +1,99 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vimes-config
+data:
+  vimes.yaml: |
+    apiVersion: vimes.dev/v1alpha1
+    kind: Configuration
+    github:
+      organization: {{ required "organization is required" .Values.organization | quote }}
+      app:
+        id: {{ required "appID is required" .Values.appID | int64 }}
+        privateKeyFile: /app/key.pem
+    collection:
+      requestBudget: {{ .Values.requestBudget | int }}
+      timeout: 3m
+      interval: {{ .Values.interval | quote }}
+      readBranchMetadata: {{ .Values.readBranchMetadata }}
+      conditionalRequests: {{ .Values.conditionalRequests }}
+    storage:
+      databaseURLFile: /database/url
+      retention: {{ .Values.retention | quote }}
+    {{- if .Values.telemetry.otlpEndpoint }}
+    telemetry:
+      otlp:
+        endpoint: {{ .Values.telemetry.otlpEndpoint | quote }}
+        {{- if .Values.telemetry.headersSecret }}
+        headersFile: /telemetry/headers
+        {{- end }}
+    {{- end }}
+{{- if .Values.bundledPostgres }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+data:
+  pg_hba.conf: |
+    local all all trust
+    hostssl all all all scram-sha-256
+  reporting.sql: |
+    {{- required "reportingSQL is required" .Values.reportingSQL | nindent 4 }}
+{{- end }}
+{{- if .Values.bundledGrafana }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+data:
+  provider.yaml: |
+    {{- required "dashboard.provider is required" .Values.dashboard.provider | nindent 4 }}
+  datasource.yaml: |
+    {{- required "dashboard.datasource is required" .Values.dashboard.datasource | nindent 4 }}
+  alerting.yaml: |
+    {{- required "dashboard.alerting is required" .Values.dashboard.alerting | nindent 4 }}
+  {{- if .Values.alertWebhookSecret }}
+  webhook.yaml: |
+    {{- required "dashboard.webhook is required with alertWebhookSecret" .Values.dashboard.webhook | nindent 4 }}
+  {{- end }}
+{{- else }}
+{{- /* Adopter-managed Grafana: ConfigMaps for the Grafana Helm chart's k8s-sidecar. */}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vimes-grafana-datasource
+  labels:
+    grafana_datasource: "1"
+data:
+  vimes-datasource.yaml: |
+    {{- required "dashboard.datasource is required" .Values.dashboard.datasource | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vimes-grafana-alerting
+  labels:
+    grafana_alert: "1"
+data:
+  vimes-alerting.yaml: |
+    {{- required "dashboard.alerting is required" .Values.dashboard.alerting | nindent 4 }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vimes-grafana-dashboards
+  {{- if not .Values.bundledGrafana }}
+  labels:
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: Vimes
+  {{- end }}
+data:
+  {{- range $name := list "overview" "inventory" "compliance" "actions" "health" }}
+  {{ $name }}.json: |
+    {{- required (printf "dashboard.%s is required" $name) (index $.Values.dashboard $name) | nindent 4 }}
+  {{- end }}

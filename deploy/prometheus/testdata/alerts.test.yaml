@@ -1,0 +1,24 @@
+rule_files:
+  - ../alerts.yaml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'vimes_telemetry_otlp_export_consecutive_failures{instance="collector:8080"}'
+        values: "0 1 2 3 4 5 0"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: VimesOTLPExportFailing
+        exp_alerts: []
+      - eval_time: 2m30s
+        alertname: VimesOTLPExportFailing
+        exp_alerts:
+          - exp_labels:
+              instance: collector:8080
+              severity: warning
+            exp_annotations:
+              summary: Vimes cannot export OpenTelemetry metrics
+              description: Check collector logs, network reachability, and OTLP receiver health.
+      - eval_time: 3m
+        alertname: VimesOTLPExportFailing
+        exp_alerts: []
