@@ -92,12 +92,12 @@ normalized synthetic JSON through the public
 [`rego` Go API](https://pkg.go.dev/github.com/open-policy-agent/opa/v1/rego).
 The implementation caps policy and input documents at 1 MiB and evaluation at
 1 second. It removes `http.send` and `net.lookup_ip_addr` from compiler
-capabilities, enables strict builtin errors, and validates the result
+capabilities, enables strict built-in errors, and validates the result
 status/reason shape before returning it. Policy compilation is size-bounded;
 the integration does not claim that a context deadline interrupts compilation.
 
 Focused Go tests cover pass results, undefined and malformed outputs, both
-disabled network built-ins, strict builtin errors, size limits, pre-canceled
+disabled network built-ins, strict built-in errors, size limits, pre-canceled
 compile contexts, and evaluation deadlines. `go test ./internal/policy` passed.
 These limits are initial guardrails, not measured production settings.
 

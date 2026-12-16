@@ -45,12 +45,13 @@ The development ADR CLI is separate; see its [setup](adr/README.md#setup).
 
    The command outputs repository metadata as JSON. Treat the output as
    private GitHub data and send it only to an approved location.
+
 4. To collect the broader prototype snapshot, use
    `go run ./cmd/vimes snapshot --org example-org`. It writes JSON to stdout;
    a partial snapshot is written before the command exits non-zero. Inspect
    each endpoint's `status`, `complete`, and `error`; a 404 is not proof of
-   missing protection. Workflow history is bounded to 20 runs per repo and job
-   details to five runs per repo. Job logs are not fetched.
+   missing protection. Workflow history is bounded to 20 runs per repository and job
+   details to five runs per repository. Job logs are not fetched.
 5. To persist normalized inventory (not the broader snapshot), point the CLI
    at a database URL file held in an approved secret location:
 
@@ -66,6 +67,7 @@ The development ADR CLI is separate; see its [setup](adr/README.md#setup).
    multiple replicas. Inventory writes retain normalized repository facts and
    expire older observations using a 720-hour default. See the
    [prototype storage limits](storage.md).
+
 6. Pick one candidate organization and the questions its first dashboard must
    answer. Do not share tokens or private keys in issues.
 7. Follow [milestone 1](roadmap.md#milestone-1-first-live-vertical-slice)

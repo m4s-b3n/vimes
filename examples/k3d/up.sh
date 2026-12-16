@@ -126,8 +126,8 @@ cluster=vimes-local
 namespace=vimes
 umask 077
 tmp=$(mktemp -d)
-trap 'rm -f -- "$tmp/"{ca.crt,ca.key,ca.srl,tls.crt,tls.csr,tls.ext,tls.key,admin,reader,login,db-url,openssl.log,image-id} "$tmp/build/"{Dockerfile,vimes}; rmdir -- "$tmp/build" "$tmp"' EXIT
-mkdir -- "$tmp/build"
+trap 'rm -f -- "$tmp/"{ca.crt,ca.key,ca.srl,tls.crt,tls.csr,tls.ext,tls.key,admin,reader,login,db-url,openssl.log,image-id} "$tmp/build/"{Dockerfile,dist/vimes}; rmdir -- "$tmp/build/dist" "$tmp/build" "$tmp"' EXIT
+mkdir -p -- "$tmp/build/dist"
 
 chart_args=(
   --set-string "organization=$org"
@@ -163,7 +163,7 @@ postgres_image=$(helm template vimes "$example/chart" "${chart_args[@]}" \
 arch=$(docker version --format '{{.Server.Arch}}')
 (
   cd -- "$repo"
-  CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -o "$tmp/build/vimes" ./cmd/vimes
+  CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -o "$tmp/build/dist/vimes" ./cmd/vimes
 )
 # Keep the build context limited to the binary; never send local credentials to Docker.
 cp -- "$example/Dockerfile" "$tmp/build/Dockerfile"

@@ -21,14 +21,14 @@ func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
 	if urlPath == "" {
 		t.Skip("set VIMES_TEST_DATABASE_URL_FILE to a dedicated PostgreSQL test database")
 	}
-	databaseURL, err := os.ReadFile(filepath.Clean(urlPath))
-	if err != nil {
-		t.Fatal(err)
+	databaseURL, readErr := os.ReadFile(filepath.Clean(urlPath))
+	if readErr != nil {
+		t.Fatal(readErr)
 	}
 	ctx := context.Background()
-	db, err := Open(ctx, strings.TrimSpace(string(databaseURL)))
-	if err != nil {
-		t.Fatal(err)
+	db, openErr := Open(ctx, strings.TrimSpace(string(databaseURL)))
+	if openErr != nil {
+		t.Fatal(openErr)
 	}
 	organization := "vimes-collection-test-" + time.Now().UTC().Format("20060102150405.000000000")
 	t.Cleanup(func() {
@@ -75,9 +75,9 @@ func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
 		}
 	}
 	fetch(githubclient.NewResponseCache(nil))
-	entries, err := db.LoadResponseCache(ctx, organization, time.Hour)
-	if err != nil || string(entries[server.URL+"/x"].Body) != `{"ok":true}` {
-		t.Fatalf("cache not stored: %v %v", entries, err)
+	entries, cacheErr := db.LoadResponseCache(ctx, organization, time.Hour)
+	if cacheErr != nil || string(entries[server.URL+"/x"].Body) != `{"ok":true}` {
+		t.Fatalf("cache not stored: %v %v", entries, cacheErr)
 	}
 	revalidated := githubclient.NewResponseCache(entries)
 	fetch(revalidated)
@@ -105,11 +105,11 @@ func TestPostgresResponseCacheAndPublishedReport(t *testing.T) {
 				Exception: &baseline.AppliedException{Reason: "migration", Expires: "2027-01-31", Active: true}}}},
 		},
 	}
-	if err := db.FinishInsights(ctx, published, "partial", report); err != nil {
-		t.Fatal(err)
+	if finishErr := db.FinishInsights(ctx, published, "partial", report); finishErr != nil {
+		t.Fatal(finishErr)
 	}
-	if err := db.FinishInsights(ctx, failed, "failed", insights.Report{}); err != nil {
-		t.Fatal(err)
+	if finishErr := db.FinishInsights(ctx, failed, "failed", insights.Report{}); finishErr != nil {
+		t.Fatal(finishErr)
 	}
 	latest, found, err := db.LatestPublishedReport(ctx, organization)
 	if err != nil || !found || !latest.LastCollected()["o/a"].Equal(observed) {

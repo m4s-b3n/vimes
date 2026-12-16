@@ -5,8 +5,8 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      publish_candidate:
-        description: Publish a signed candidate image after CI passes
+      publish_release:
+        description: Publish a release and attested image after all checks pass
         type: boolean
         default: false
 
@@ -14,21 +14,48 @@ permissions: {}
 
 jobs:
   lint:
-    uses: infinite-automations/workflows/.github/workflows/lint.yml@3845021651366a83387f500a79ff7b63a4cc29f5 # Super-Linter v9.0.0
-    with:
-      extra-env-vars: >-
-        KUBERNETES_KUBECONFORM_OPTIONS=-schema-location default
-        -schema-location schemas/{{.ResourceKind}}.{{.ResourceAPIVersion}}.schema.json
-        -schema-location schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
-        -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/c8d113b36f975e6aa942b34a80a2074d242dea08/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
-    permissions:
-      contents: read
-      packages: read
-      statuses: write
-
-  checks:
     runs-on: ubuntu-latest
     permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Load repository lint configuration
+        run: grep -vE '^[[:space:]]*(#|$)' .github/linters/.super-linter.env >> "$GITHUB_ENV"
+      - uses: ./.github/actions/super-linter # zizmor: ignore[self-repository] actionlint does not yet support the alternative syntax.
+        env:
+          MULTI_STATUS: "false"
+          KUBERNETES_KUBECONFORM_OPTIONS: >-
+            -schema-location default
+            -schema-location schemas/{{.ResourceKind}}.{{.ResourceAPIVersion}}.schema.json
+            -schema-location schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+            -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/c8d113b36f975e6aa942b34a80a2074d242dea08/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+
+  build:
+    name: Test and build Go binary
+    needs: [lint]
+    if: ${{ !cancelled() && needs.lint.result == 'success' }}
+    uses: infinite-automations/workflows/.github/workflows/build-go.yml@ad1ff25bd233a9e84ef38e714deb713430295dbe # Go build workflow
+    with:
+      binary-package: ./cmd/vimes
+      binary-name: vimes
+      goos: linux
+      goarch: amd64
+      publish-output: dist
+      upload-artifact-name: vimes-linux-amd64
+    permissions:
+      actions: read
+      contents: read
+
+  checks:
+    name: Security, configuration, and Helm checks
+    needs: [lint, build]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,14 +68,13 @@ jobs:
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.3
-      - run: go test ./...
-      - run: go vet ./...
-      - run: go build ./...
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vimes-linux-amd64
+          path: dist
       - name: Scan the Linux binary for known Go vulnerabilities
-        run: |
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$RUNNER_TEMP/vimes" ./cmd/vimes
-          go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -mode=binary "$RUNNER_TEMP/vimes"
-      - run: go run ./cmd/vimes validate --config examples/configuration/vimes.yaml
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -mode=binary dist/vimes
+      - run: ./dist/vimes validate --config examples/configuration/vimes.yaml
       - name: Lint the k3d chart in bundled and adopter-provided modes
         run: |
           d=deploy/grafana
@@ -72,49 +98,112 @@ jobs:
           helm lint --strict examples/k3d/chart "${args[@]}" --set collectorMode=serve \
             --set bundledPostgres=false,bundledGrafana=false,migrationDatabaseSecret=vimes-migration-database
 
-  candidate:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_candidate && github.ref == 'refs/heads/main' && github.ref_protected
-    needs: [lint, checks]
-    runs-on: ubuntu-latest
+  docker-check:
+    name: Build container without publishing
+    needs: [lint, build, checks]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.build.result == 'success' && needs.checks.result == 'success' }}
+    uses: infinite-automations/workflows/.github/workflows/docker.yml@ad1ff25bd233a9e84ef38e714deb713430295dbe # Docker workflow
+    with:
+      image: ghcr.io/${{ github.repository }}
+      context: .
+      file: examples/k3d/Dockerfile
+      download-artifact-name: vimes-linux-amd64
+      download-artifact-path: dist
+      push: false
+    permissions:
+      contents: read
+      packages: write
+
+  release:
+    name: Release
+    needs: [lint, build, checks, docker-check, release-approval]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.lint.result == 'success' &&
+        needs.build.result == 'success' &&
+        needs.checks.result == 'success' &&
+        needs.docker-check.result == 'success' &&
+        needs.release-approval.result == 'success' &&
+        github.event_name == 'workflow_dispatch' &&
+        inputs.publish_release &&
+        github.ref == 'refs/heads/main' &&
+        github.ref_protected
+      }}
+    uses: infinite-automations/workflows/.github/workflows/release.yml@ff21bbb4b770d07a0ffe4203d7f5f76cf6b70d70
+    with:
+      dry-run: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+  release-approval:
+    name: Approve release
+    needs: [lint, build, checks, docker-check]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.lint.result == 'success' &&
+        needs.build.result == 'success' &&
+        needs.checks.result == 'success' &&
+        needs.docker-check.result == 'success' &&
+        github.event_name == 'workflow_dispatch' &&
+        inputs.publish_release &&
+        github.ref == 'refs/heads/main' &&
+        github.ref_protected
+      }}
     environment: release
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo "Release environment approval granted."
+
+  release-dry-run:
+    name: Release dry-run
+    needs: [lint, build, checks, docker-check]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.lint.result == 'success' &&
+        needs.build.result == 'success' &&
+        needs.checks.result == 'success' &&
+        needs.docker-check.result == 'success' &&
+        !(
+          github.event_name == 'workflow_dispatch' &&
+          inputs.publish_release &&
+          github.ref == 'refs/heads/main' &&
+          github.ref_protected
+        )
+      }}
+    uses: infinite-automations/workflows/.github/workflows/release.yml@ff21bbb4b770d07a0ffe4203d7f5f76cf6b70d70
+    with:
+      dry-run: true
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+  publish:
+    name: Publish release image
+    needs: [build, release]
+    if: ${{ !cancelled() && needs.release.outputs.published == 'true' }}
+    uses: infinite-automations/workflows/.github/workflows/docker.yml@ad1ff25bd233a9e84ef38e714deb713430295dbe # Docker workflow
+    with:
+      ref: ${{ needs.release.outputs.git-tag }}
+      image: ghcr.io/${{ github.repository }}
+      context: .
+      file: examples/k3d/Dockerfile
+      tags: |
+        type=raw,value=${{ needs.release.outputs.git-tag }}
+        type=sha,format=long
+      download-artifact-name: vimes-linux-amd64
+      download-artifact-path: dist
+      auto-tags: false
+      attest: true
+      push: true
     permissions:
       contents: read
       packages: write
       attestations: write
       id-token: write
-    env:
-      IMAGE: ghcr.io/${{ github.repository }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: Build a binary-only image context
-        run: |
-          mkdir "$RUNNER_TEMP/vimes-image"
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$RUNNER_TEMP/vimes-image/vimes" ./cmd/vimes
-          go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -mode=binary "$RUNNER_TEMP/vimes-image/vimes"
-          cp examples/k3d/Dockerfile "$RUNNER_TEMP/vimes-image/Dockerfile"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        id: image
-        with:
-          context: ${{ runner.temp }}/vimes-image
-          platforms: linux/amd64
-          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
-          push: true
-          sbom: generator=docker.io/docker/buildkit-syft-scanner@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
-          provenance: mode=min
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ steps.image.outputs.digest }}
-          push-to-registry: true

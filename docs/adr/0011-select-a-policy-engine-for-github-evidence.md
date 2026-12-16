@@ -4,8 +4,8 @@ title: Select a policy engine for GitHub evidence
 status: accepted
 date: 2026-12-14
 links:
-- target: 5
-  kind: supersedes
+  - target: 5
+    kind: supersedes
 ---
 
 # Select a policy engine for GitHub evidence
@@ -53,7 +53,7 @@ policy schema/examples still need revision. Do not ship dual engines by default.
 Both released CLIs evaluated six synthetic fixtures locally. The initial Go
 embedding in [`internal/policy`](../../internal/policy/evaluator.go) now tests
 prepared compilation, explicit output validation, undefined results, strict
-builtin errors, disabled network-capable built-ins, input/policy size limits,
+built-in errors, disabled network-capable built-ins, input/policy size limits,
 pre-canceled compile contexts, and evaluation deadlines. Run `go test ./...` from the repository
 root. These synthetic tests do not establish production resource limits,
 adversarial-policy safety, or workload footprint; those remain pilot gates.

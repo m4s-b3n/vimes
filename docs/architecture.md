@@ -38,7 +38,7 @@ see [self-monitoring](self-monitoring.md).
 | Module                      | Responsibility                                                                                                                                                 |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Configuration               | Strict versioned decoding, validation, policy compilation, config digest                                                                                       |
-| GitHub client               | App tokens and pagination; conditional requests and durable quota/retry control remain future work                                                            |
+| GitHub client               | App tokens and pagination; conditional requests and durable quota/retry control remain future work                                                             |
 | Scheduler + webhook ingress | Durable work creation, bounded payloads, signature checks                                                                                                      |
 | Collection + normalization  | Capability-aware facts, source identity, observation timestamps                                                                                                |
 | Policy evaluator            | Selection, evidence prerequisites, bounded evaluation, finding explanations; embedded OPA ([ADR-0011](adr/0011-select-a-policy-engine-for-github-evidence.md)) |

@@ -91,7 +91,7 @@ to avoid duplicate polling; leader election is not implemented.
 The private `/metrics` endpoint exposes Prometheus-format OTel metrics.
 Optionally configure OTLP/HTTP metric export with the `telemetry.otlp` fields
 shown above. `endpoint` is the complete metrics URL; `headersFile` is an
-optional mounted file with one `Header-Name=value` per line (blank lines and
+optional mounted file with one `Header-Name=value` per line (empty lines and
 lines beginning with `#` are ignored). Keep credentials in the referenced
 file, not in the configuration bundle. OTLP export is best-effort at runtime;
 export errors are reported by OTel diagnostics and do not stop collection.

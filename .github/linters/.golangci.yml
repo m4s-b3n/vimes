@@ -1,0 +1,31 @@
+version: "2"
+linters:
+  enable:
+    - goconst
+    - gocritic
+    - gocyclo
+    - gosec
+    - govet
+    - revive
+    - unconvert
+  settings:
+    errcheck:
+      check-blank: true
+    gocyclo:
+      # CLI orchestration and end-to-end integration tests branch on errors.
+      min-complexity: 35
+    govet:
+      enable:
+        - shadow
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      - linters: [dupl, goconst, gosec]
+        path: _test\.go
+formatters:
+  enable: [goimports]

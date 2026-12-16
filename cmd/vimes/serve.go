@@ -38,7 +38,7 @@ func (h *serveHealth) handler(ping func(context.Context) error, metrics http.Han
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		_, _ = io.WriteString(w, "ok\n")
+		writeProbe(w, "ok\n")
 	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		h.mu.RLock()
@@ -51,7 +51,7 @@ func (h *serveHealth) handler(ping func(context.Context) error, metrics http.Han
 			return
 		}
 		w.WriteHeader(http.StatusOK)
-		_, _ = io.WriteString(w, "ready\n")
+		writeProbe(w, "ready\n")
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		h.mu.RLock()
@@ -67,6 +67,12 @@ func (h *serveHealth) handler(ping func(context.Context) error, metrics http.Han
 	})
 	mux.Handle("GET /metrics", metrics)
 	return mux
+}
+
+func writeProbe(w http.ResponseWriter, body string) {
+	if _, err := io.WriteString(w, body); err != nil {
+		slog.Debug("write probe response", "error", err)
+	}
 }
 
 func serve(ctx context.Context, db *storage.Database, bundle config.Configuration, address string, out io.Writer) (runErr error) {
@@ -88,9 +94,9 @@ func serve(ctx context.Context, db *storage.Database, bundle config.Configuratio
 
 	var cache *githubclient.ResponseCache
 	if bundle.Collection.ConditionalRequests {
-		entries, err := db.LoadResponseCache(ctx, bundle.GitHub.Organization, bundle.Storage.Retention.Duration)
-		if err != nil {
-			return err
+		entries, cacheErr := db.LoadResponseCache(ctx, bundle.GitHub.Organization, bundle.Storage.Retention.Duration)
+		if cacheErr != nil {
+			return cacheErr
 		}
 		cache = githubclient.NewResponseCache(entries)
 	}

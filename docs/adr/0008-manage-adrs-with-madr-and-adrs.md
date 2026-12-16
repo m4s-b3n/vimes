@@ -45,6 +45,6 @@ Do not enable the CLI's optional MCP service automatically.
 
 ### Confirmation
 
-Run `adrs doctor` and verify create/status/supersede behavior in a scratch repo.
+Run `adrs doctor` and verify create/status/supersede behavior in a scratch repository.
 See the [contributor guide](../../CONTRIBUTING.md) for the workflow.
 Original decision IDs 1-7 are preserved.

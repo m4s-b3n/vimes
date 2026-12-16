@@ -17,7 +17,7 @@ func (d *Database) StartInsights(ctx context.Context, organization string, reten
 	if err != nil {
 		return 0, fmt.Errorf("start collection transaction: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer func() { _ = tx.Rollback() }() //nolint:errcheck // Best-effort cleanup after returning the operation or commit error.
 	if _, err := tx.ExecContext(ctx, expireInsights, organization, time.Now().UTC().Add(-retention)); err != nil {
 		return 0, fmt.Errorf("expire old insight observations: %w", err)
 	}
@@ -94,7 +94,7 @@ func (d *Database) SaveResponseCache(ctx context.Context, organization string, c
 	if err != nil {
 		return fmt.Errorf("begin response cache transaction: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer func() { _ = tx.Rollback() }() //nolint:errcheck // Best-effort cleanup after returning the operation or commit error.
 	for url, entry := range cache.Updated() {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO github_response_cache (organization, url, etag, link, body)

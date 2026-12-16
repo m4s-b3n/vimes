@@ -62,7 +62,7 @@ Every dashboard has an **Organization** selector and a **Vimes dashboards** menu
 
 | Dashboard                                                             | What to demo                                                                                              |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [Overview](http://localhost:3000/d/vimes-overview)                    | One look: active repos, % confirmed protected, unknown, offline runners, job failure rate, scan age       |
+| [Overview](http://localhost:3000/d/vimes-overview)                    | Active repos, passing controls, confirmed failures, unverified findings, offline runners, and scan age    |
 | [Default branch protection](http://localhost:3000/d/vimes-compliance) | Pass, fail, unknown, and archived; findings with reasons, visible rulesets, and Actions settings          |
 | [Actions and runners](http://localhost:3000/d/vimes-actions)          | Runner status and group access, sampled workflow job wait and duration, links to failed jobs on GitHub    |
 | [Collection health](http://localhost:3000/d/vimes-health)             | Scan state and freshness, GitHub requests, rate limit, collector CPU/memory, database size, evidence gaps |
@@ -72,7 +72,9 @@ Choose **Last 30 days** on Actions if the organization runs workflows infrequent
 Jobs come from at most five recent runs per repository per scan, including
 returned rerun attempts. These are sample timings, not fleet-wide SLOs.
 No logs are copied. The branch check establishes protection presence, not
-required reviews, check quality, or absence of bypass exemptions.
+required reviews, check quality, or absence of bypass exemptions. An empty
+Overview tile is not a green zero: no published inventory or no observed
+finding or runner rows means there is nothing to count yet.
 Colors mean the same everywhere: green is good, orange needs a look
 (unknown, carried forward, sampled), red is a confirmed problem. A scan is
 usually **Partial** because job history is a bounded sample; the evidence-gaps
@@ -94,7 +96,7 @@ bash examples/k3d/up.sh --upgrade --collector-mode serve \
   --kubeconfig .local/vimes-k3d/kubeconfig
 ```
 
-If running in a remote VS Code devcontainer, forward port `3000` to your
+If running in a remote Visual Studio Code devcontainer, forward port `3000` to your
 machine from the **Ports** panel and use the local port shown there.
 
 If CronJob startup fails, check the Job's pod using the same kubeconfig:
@@ -125,10 +127,25 @@ These are Helm values, not options for the bundled launcher. Install into
 a separate namespace; don't switch a running bundled installation
 in place, because Helm would remove the bundled workloads and their data.
 
-| Value                    | What to provide before installing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bundledPostgres: false` | A database owned by a non-superuser role. Supply the `inventory-database` Secret (`url`, verified TLS) and `postgres-ca` ConfigMap (`ca.crt`). CronJob mode runs `migrate` on every scan; serve mode runs it in the Deployment init container. After the first scan, run [reporting-role.sql](../../deploy/postgres/reporting-role.sql) as the owner role, which needs `CREATEROLE` (usage is in the file header). Set `reporting.host` (and `database`, `user`) and the `grafana-reporting` Secret (`password`). |
-| `bundledGrafana: false`  | The chart publishes ConfigMaps for the [Grafana chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana) sidecars: `grafana_datasource`, `grafana_alert`, and `grafana_dashboard` (folder annotation `grafana_folder: Vimes`). See the values below.                                                                                                                                                                                                                                     |
+### PostgreSQL
+
+Set `bundledPostgres: false` and provide a non-superuser-owned database. Supply
+the `inventory-database` Secret (`url`, verified TLS) and `postgres-ca`
+ConfigMap (`ca.crt`). CronJob mode runs `migrate` on every scan; serve mode runs
+it in the Deployment init container.
+
+After the first scan, run
+[reporting-role.sql](../../deploy/postgres/reporting-role.sql) as the owner
+role, which needs `CREATEROLE` (usage is in the file header). Set
+`reporting.host` (and `database`, `user`) and the `grafana-reporting` Secret
+(`password`).
+
+### Grafana
+
+Set `bundledGrafana: false`. The chart publishes ConfigMaps for the
+[Grafana chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana)
+sidecars: `grafana_datasource`, `grafana_alert`, and `grafana_dashboard` (folder
+annotation `grafana_folder: Vimes`). See the values below.
 
 Both modes still need the `github-app` Secret (`key.pem`). Bundled Grafana
 also needs `grafana-login` (`password`). For bundled PostgreSQL, see the Secret

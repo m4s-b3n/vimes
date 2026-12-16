@@ -1,0 +1,13 @@
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - .github/actions/super-linter/Dockerfile
+    statement: Inherits the upstream GitHub Docker action's user for runner-mounted files.
+  - id: DS-0026
+    paths:
+      - examples/k3d/Dockerfile
+    statement: Kubernetes health probes monitor the collector; Docker HEALTHCHECK is not used.
+  - id: DS-0026
+    paths:
+      - .github/actions/super-linter/Dockerfile
+    statement: The lint action is a batch job, not a service.

@@ -24,6 +24,13 @@ import (
 
 const inventorySchema = "vimes.github.inventory.v1alpha1"
 const defaultObservationRetention = 30 * 24 * time.Hour
+const commandInventory = "inventory"
+const commandEvaluate = "evaluate"
+const commandFindings = "findings"
+const commandMigrate = "migrate"
+const commandPurge = "purge"
+const commandSnapshot = "snapshot"
+const commandServe = "serve"
 
 const usage = `usage:
   vimes {validate|migrate|collect|serve|purge} --config FILE
@@ -42,8 +49,9 @@ type inventoryDocument struct {
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.LookupEnv); err != nil {
+	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr, os.LookupEnv)
+	stop()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -55,9 +63,9 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 	}
 	command := args[0]
 	switch command {
-	case "validate", "collect", "serve", "purge", "findings", "evaluate":
+	case "validate", "collect", commandServe, commandPurge, commandFindings, commandEvaluate:
 		return runWithConfig(ctx, command, args[1:], out, errOut)
-	case "inventory", "snapshot", "migrate":
+	case commandInventory, commandSnapshot, commandMigrate:
 	default:
 		return errors.New(usage)
 	}
@@ -65,19 +73,19 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(errOut)
 	var configPath string
-	if command == "migrate" {
+	if command == commandMigrate {
 		flags.StringVar(&configPath, "config", "", "Vimes configuration file; alternative to --database-url-file")
 	}
 	organization := flags.String("org", envValue(lookupEnv, "GITHUB_ORGANIZATION"), "GitHub organization")
 	appIDValue := flags.String("app-id", envValue(lookupEnv, "GITHUB_APP_ID"), "GitHub App ID")
 	privateKeyPath := flags.String("key-file", envValue(lookupEnv, "GITHUB_APP_KEY_PATH"), "GitHub App private-key file")
 	databaseURLDefault := ""
-	if command != "snapshot" {
+	if command != commandSnapshot {
 		databaseURLDefault = envValue(lookupEnv, "VIMES_DATABASE_URL_FILE")
 	}
 	databaseURLPath := flags.String("database-url-file", databaseURLDefault, "PostgreSQL connection URL file")
 	var retentionValue string
-	if command == "inventory" {
+	if command == commandInventory {
 		flags.StringVar(&retentionValue, "retention", defaultObservationRetention.String(), "inventory retention duration (default 720h)")
 	}
 	if err := flags.Parse(args[1:]); err != nil {
@@ -92,7 +100,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 			retentionSet = true
 		}
 	})
-	if command == "migrate" {
+	if command == commandMigrate {
 		if configPath != "" {
 			bundle, err := loadConfig(configPath)
 			if err != nil {
@@ -109,7 +117,8 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 	}
 	var db *storage.Database
 	retention := defaultObservationRetention
-	if *databaseURLPath != "" && command == "inventory" {
+	switch {
+	case *databaseURLPath != "" && command == commandInventory:
 		var err error
 		retention, err = time.ParseDuration(retentionValue)
 		if err != nil || retention <= 0 {
@@ -120,9 +129,9 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 			return err
 		}
 		defer closeDatabase(db, &runErr)
-	} else if command == "snapshot" && *databaseURLPath != "" {
+	case command == commandSnapshot && *databaseURLPath != "":
 		return errors.New("--database-url-file is supported only by inventory and migrate")
-	} else if retentionSet {
+	case retentionSet:
 		return errors.New("--retention requires inventory persistence through --database-url-file")
 	}
 	if *organization == "" {
@@ -146,7 +155,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, lookupEnv fu
 	}
 	defer client.Close()
 
-	if command == "snapshot" {
+	if command == commandSnapshot {
 		snapshot, err := client.CollectSnapshot(ctx)
 		if err != nil {
 			return err
@@ -186,20 +195,20 @@ func runWithConfig(ctx context.Context, command string, args []string, out, errO
 	flags.SetOutput(errOut)
 	configPath := flags.String("config", "", "Vimes configuration file")
 	var repository, factsPath string
-	if command == "findings" {
+	if command == commandFindings {
 		flags.StringVar(&repository, "repository", "", "only this repository (full or short name)")
 	}
 	var listenAddress string
-	if command == "serve" {
+	if command == commandServe {
 		flags.StringVar(&listenAddress, "listen", ":8080", "private HTTP health-listener address")
 	}
-	if command == "evaluate" {
+	if command == commandEvaluate {
 		flags.StringVar(&factsPath, "facts", "", "findings document exported by 'vimes findings'")
 	}
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *configPath == "" || (command == "evaluate" && factsPath == "") {
+	if flags.NArg() != 0 || *configPath == "" || (command == commandEvaluate && factsPath == "") {
 		return errors.New(usage)
 	}
 	bundle, err := loadConfig(*configPath)
@@ -227,10 +236,10 @@ func runWithConfig(ctx context.Context, command string, args []string, out, errO
 	if err != nil {
 		return err
 	}
-	if command == "evaluate" {
+	if command == commandEvaluate {
 		return evaluate(ctx, bundle, factsPath, out)
 	}
-	if command == "purge" {
+	if command == commandPurge {
 		purgeCtx, cancel := context.WithTimeout(ctx, time.Minute)
 		defer cancel()
 		ctx = purgeCtx
@@ -240,17 +249,17 @@ func runWithConfig(ctx context.Context, command string, args []string, out, errO
 		return err
 	}
 	defer closeDatabase(db, &runErr)
-	if command == "purge" {
+	if command == commandPurge {
 		result, err := db.Purge(ctx, bundle.GitHub.Organization, bundle.Storage.Retention.Duration)
 		if err != nil {
 			return err
 		}
 		return writeJSON(out, result)
 	}
-	if command == "serve" {
+	if command == commandServe {
 		return serve(ctx, db, bundle, listenAddress, out)
 	}
-	if command == "findings" {
+	if command == commandFindings {
 		report, ok, err := db.LatestPublishedReport(ctx, bundle.GitHub.Organization)
 		if err != nil {
 			return err
@@ -313,9 +322,9 @@ func collectWithClient(ctx context.Context, db *storage.Database, bundle config.
 	if bundle.Collection.ConditionalRequests {
 		cache = sharedCache
 		if cache == nil {
-			entries, err := db.LoadResponseCache(ctx, organization, retention)
-			if err != nil {
-				return err
+			entries, cacheErr := db.LoadResponseCache(ctx, organization, retention)
+			if cacheErr != nil {
+				return cacheErr
 			}
 			cache = githubclient.NewResponseCache(entries)
 		} else {
@@ -338,16 +347,16 @@ func collectWithClient(ctx context.Context, db *storage.Database, bundle config.
 		}
 		if cache != nil {
 			report.ConditionalHits = cache.Hits()
-			if err := db.SaveResponseCache(finishCtx, organization, cache, retention); err != nil {
-				runErr = errors.Join(runErr, err)
+			if cacheErr := db.SaveResponseCache(finishCtx, organization, cache, retention); cacheErr != nil {
+				runErr = errors.Join(runErr, cacheErr)
 			}
 		}
 		report.MaxRSSBytes, report.CPUSeconds = resourceUsage()
-		if size, err := db.DatabaseBytes(finishCtx); err == nil {
+		if size, sizeErr := db.DatabaseBytes(finishCtx); sizeErr == nil {
 			report.DatabaseBytes = size
 		}
-		if err := db.FinishInsights(finishCtx, id, state, report); err != nil {
-			runErr = errors.Join(runErr, err)
+		if finishErr := db.FinishInsights(finishCtx, id, state, report); finishErr != nil {
+			runErr = errors.Join(runErr, finishErr)
 			state = "failed"
 		}
 		logger.Info("collection finished", "observation_id", id, "state", state,
@@ -408,6 +417,7 @@ func collectWithClient(ctx context.Context, db *storage.Database, bundle config.
 }
 
 func loadConfig(path string) (config.Configuration, error) {
+	// #nosec G703 -- The operator chooses the local configuration path.
 	file, err := os.Open(path)
 	if err != nil {
 		return config.Configuration{}, fmt.Errorf("open configuration: %w", err)
@@ -439,6 +449,7 @@ func readDatabaseURL(path string) (string, error) {
 	if path == "" {
 		return "", errors.New("database URL file is required; set VIMES_DATABASE_URL_FILE or pass --database-url-file")
 	}
+	// #nosec G703 -- The operator chooses the mounted connection URL file.
 	value, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("read PostgreSQL connection URL file: %w", err)

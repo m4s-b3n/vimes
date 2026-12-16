@@ -80,17 +80,17 @@ func New(ctx context.Context, telemetry config.Telemetry) (*Metrics, error) {
 	}
 	var otlp *monitoredExporter
 	if endpoint := telemetry.OTLP.Endpoint; endpoint != "" {
-		headers, err := readHeaders(telemetry.OTLP.HeadersFile)
-		if err != nil {
-			return nil, err
+		headers, headerErr := readHeaders(telemetry.OTLP.HeadersFile)
+		if headerErr != nil {
+			return nil, headerErr
 		}
-		exporter, err := otlpmetrichttp.New(ctx,
+		exporter, exporterErr := otlpmetrichttp.New(ctx,
 			otlpmetrichttp.WithEndpointURL(endpoint),
 			otlpmetrichttp.WithHeaders(headers),
 			otlpmetrichttp.WithTimeout(5*time.Second),
 		)
-		if err != nil {
-			return nil, fmt.Errorf("create OTLP metrics exporter: %w", err)
+		if exporterErr != nil {
+			return nil, fmt.Errorf("create OTLP metrics exporter: %w", exporterErr)
 		}
 		otlp = &monitoredExporter{Exporter: exporter}
 		options = append(options, sdkmetric.WithReader(sdkmetric.NewPeriodicReader(otlp,

@@ -141,14 +141,14 @@ func TestPostgresPurge(t *testing.T) {
 	if urlPath == "" {
 		t.Skip("set VIMES_TEST_DATABASE_URL_FILE to a dedicated PostgreSQL test database")
 	}
-	databaseURL, err := os.ReadFile(filepath.Clean(urlPath))
-	if err != nil {
-		t.Fatal(err)
+	databaseURL, readErr := os.ReadFile(filepath.Clean(urlPath))
+	if readErr != nil {
+		t.Fatal(readErr)
 	}
 	ctx := t.Context()
-	db, err := Open(ctx, string(databaseURL))
-	if err != nil {
-		t.Fatal(err)
+	db, openErr := Open(ctx, string(databaseURL))
+	if openErr != nil {
+		t.Fatal(openErr)
 	}
 	t.Cleanup(func() {
 		if err := db.Close(); err != nil {
@@ -215,8 +215,8 @@ func TestPostgresPurge(t *testing.T) {
 				cutoff, want = result.Cutoff.Add(-24*time.Hour), 2
 			}
 			var n int
-			if err := db.db.QueryRowContext(ctx, query, scope, cutoff).Scan(&n); err != nil || n != want {
-				t.Fatalf("remaining rows for %s: %d, %v; want %d", scope, n, err, want)
+			if queryErr := db.db.QueryRowContext(ctx, query, scope, cutoff).Scan(&n); queryErr != nil || n != want {
+				t.Fatalf("remaining rows for %s: %d, %v; want %d", scope, n, queryErr, want)
 			}
 		}
 	}

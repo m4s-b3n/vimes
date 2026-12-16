@@ -1,0 +1,5 @@
+name: Super-Linter with package-aware Go linting
+description: Run the full Super-Linter suite with a Go 1.27 compatible linter.
+runs:
+  using: docker
+  image: Dockerfile

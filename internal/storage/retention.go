@@ -30,7 +30,7 @@ func (d *Database) Purge(ctx context.Context, organization string, retention tim
 	if err != nil {
 		return PurgeResult{}, fmt.Errorf("begin purge transaction: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer func() { _ = tx.Rollback() }() //nolint:errcheck // Best-effort cleanup after returning the operation or commit error.
 
 	result := PurgeResult{Cutoff: time.Now().UTC().Add(-retention)}
 	for _, step := range []struct {

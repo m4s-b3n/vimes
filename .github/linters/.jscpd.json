@@ -1,0 +1,11 @@
+{
+  "threshold": 2,
+  "reporters": ["consoleFull"],
+  "ignore": [
+    "**/__snapshots__/**",
+    "**/node_modules/**",
+    "**/examples/k3d/chart/templates/**",
+    "deploy/grafana/dashboards/**"
+  ],
+  "absolute": true
+}

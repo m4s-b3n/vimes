@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/jackc/pgx/v5/stdlib" // Register pgx as a database/sql driver.
 	"github.com/m4s-b3n/vimes/internal/githubclient"
 	"github.com/pressly/goose/v3"
 )
@@ -101,7 +101,7 @@ func (d *Database) SaveInventory(
 	if err != nil {
 		return fmt.Errorf("begin inventory transaction: %w", err)
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer func() { _ = tx.Rollback() }() //nolint:errcheck // Best-effort cleanup after returning the operation or commit error.
 
 	var observationID int64
 	if err := tx.QueryRowContext(ctx, `

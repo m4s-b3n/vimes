@@ -10,12 +10,14 @@ CREATE TABLE inventory_observations (
 );
 
 CREATE INDEX inventory_observations_org_time_idx
-    ON inventory_observations (organization, observed_at DESC);
+ON inventory_observations (organization, observed_at DESC);
 
 CREATE TABLE repository_observations (
-    observation_id bigint NOT NULL REFERENCES inventory_observations (id) ON DELETE CASCADE,
+    observation_id bigint NOT NULL REFERENCES inventory_observations (
+        id
+    ) ON DELETE CASCADE,
     github_repository_id bigint NOT NULL CHECK (github_repository_id > 0),
-    name text NOT NULL,
+    name text NOT NULL, -- noqa: RF04
     full_name text NOT NULL,
     is_private boolean NOT NULL,
     is_archived boolean NOT NULL,
@@ -24,7 +26,7 @@ CREATE TABLE repository_observations (
 );
 
 CREATE INDEX repository_observations_id_idx
-    ON repository_observations (github_repository_id, observation_id);
+ON repository_observations (github_repository_id, observation_id);
 
 CREATE VIEW vimes_inventory_history AS
 SELECT
@@ -49,8 +51,8 @@ SELECT
     repository.is_archived,
     repository.default_branch
 FROM inventory_observations AS inventory
-JOIN repository_observations AS repository
-    ON repository.observation_id = inventory.id;
+INNER JOIN repository_observations AS repository
+    ON inventory.id = repository.observation_id;
 
 -- +goose Down
 DROP VIEW vimes_repository_history;

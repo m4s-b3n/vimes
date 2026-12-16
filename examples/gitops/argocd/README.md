@@ -23,7 +23,7 @@ test, not a second live GitHub App deployment.
    Publish it to your trusted registry and record its digest. There is no
    published Vimes image yet. Supply image-pull credentials through your cluster
    if required.
-4. Copy [application.yaml](application.yaml) to your GitOps repo. Set the
+4. Copy [application.yaml](application.yaml) to your GitOps repository. Set the
    project, namespace, Git revision, GitHub organization, numeric App ID, and
    image digest. The file parameters resolve inside the chart's Git checkout;
    they reuse the exact same dashboard files as the local example.

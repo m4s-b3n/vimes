@@ -71,7 +71,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) FILTER (WHERE NOT is_archived) AS value FROM vimes_repository_history WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_inventory_history WHERE organization = ${organization:sqlstring} AND collection_complete ORDER BY observed_at DESC, id DESC LIMIT 1)",
+          "rawSql": "SELECT (SELECT count(*) FROM vimes_repository_history WHERE organization = ${organization:sqlstring} AND observation_id = snapshot.id AND NOT is_archived) AS value FROM vimes_inventory_history AS snapshot WHERE organization = ${organization:sqlstring} AND collection_complete ORDER BY observed_at DESC, id DESC LIMIT 1",
           "refId": "A"
         }
       ],
@@ -213,7 +213,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) AS value FROM vimes_findings WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'fail'",
+          "rawSql": "SELECT count(*) FILTER (WHERE status = 'fail') AS value FROM vimes_findings WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) HAVING count(*) > 0",
           "refId": "A"
         }
       ],
@@ -265,7 +265,7 @@
     },
     {
       "type": "stat",
-      "title": "Unprotected",
+      "title": "Unverified findings",
       "datasource": {
         "type": "postgres",
         "uid": "vimes-postgres"
@@ -285,11 +285,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) AS value FROM vimes_compliance WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) AND status = 'fail'",
+          "rawSql": "SELECT count(*) FILTER (WHERE status IN ('unknown', 'error')) AS value FROM vimes_findings WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) HAVING count(*) > 0",
           "refId": "A"
         }
       ],
-      "description": "Repositories with a confirmed unprotected default branch.",
+      "description": "Repository × control findings with missing evidence or an evaluation error. These are not confirmed violations.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -304,7 +304,7 @@
                 "value": null
               },
               {
-                "color": "red",
+                "color": "orange",
                 "value": 1
               }
             ]
@@ -357,11 +357,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) FILTER (WHERE status <> 'online') AS value FROM vimes_runners WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1)",
+          "rawSql": "SELECT count(*) FILTER (WHERE status = 'offline') AS value FROM vimes_runners WHERE organization = ${organization:sqlstring} AND observation_id = (SELECT id FROM vimes_collection_health WHERE organization = ${organization:sqlstring} AND state IN ('complete', 'partial') ORDER BY started_at DESC, id DESC LIMIT 1) HAVING count(*) > 0",
           "refId": "A"
         }
       ],
-      "description": "Self-hosted runners that GitHub reports as offline.",
+      "description": "Self-hosted runner rows GitHub explicitly reports as offline. No data means no runner rows were observed; check endpoint coverage before treating that as healthy.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -929,7 +929,7 @@
           "refId": "A"
         }
       ],
-      "description": "Time from job creation to start, by repository and workflow. Long waits point to runner capacity.",
+      "description": "Time from job creation to start, by repository and workflow. Long waits are a signal to investigate, not proof of a runner capacity problem.",
       "fieldConfig": {
         "defaults": {
           "unit": "s",

@@ -13,8 +13,8 @@ SELECT
     inventory.id AS observation_id,
     inventory.recorded_at
 FROM inventory_observations AS inventory
-JOIN repository_observations AS repository
-    ON repository.observation_id = inventory.id;
+INNER JOIN repository_observations AS repository
+    ON inventory.id = repository.observation_id;
 
 -- +goose Down
 DROP VIEW vimes_repository_history;
@@ -30,5 +30,5 @@ SELECT
     repository.is_archived,
     repository.default_branch
 FROM inventory_observations AS inventory
-JOIN repository_observations AS repository
-    ON repository.observation_id = inventory.id;
+INNER JOIN repository_observations AS repository
+    ON inventory.id = repository.observation_id;

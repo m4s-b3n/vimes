@@ -37,7 +37,7 @@ var (
 	idPattern         = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,62}$`)
 	repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}$`)
 	visibilities      = []string{"public", "private", "internal"}
-	severities        = []string{"low", "medium", "high"}
+	severities        = []string{lowSeverity, mediumSeverity, highSeverity}
 )
 
 type Parameter struct {
@@ -57,35 +57,38 @@ type Control struct {
 }
 
 const (
-	rulesetsDocs = "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets"
-	actionsDocs  = "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository"
+	highSeverity   = "high"
+	lowSeverity    = "low"
+	mediumSeverity = "medium"
+	rulesetsDocs   = "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets"
+	actionsDocs    = "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository"
 )
 
 var catalog = []Control{
-	{ID: "default-branch-protected", Title: "Default branch protected", Severity: "high", Enabled: true, Reference: rulesetsDocs,
+	{ID: "default-branch-protected", Title: "Default branch protected", Severity: highSeverity, Enabled: true, Reference: rulesetsDocs,
 		Description: "Rulesets or legacy branch protection apply to the default branch."},
-	{ID: "pull-request-required", Title: "Pull request required", Severity: "high", Enabled: true, Reference: rulesetsDocs,
+	{ID: "pull-request-required", Title: "Pull request required", Severity: highSeverity, Enabled: true, Reference: rulesetsDocs,
 		Description: "Changes reach the default branch only through a pull request."},
-	{ID: "approvals-required", Title: "Approvals required", Severity: "medium", Enabled: true, Reference: rulesetsDocs,
+	{ID: "approvals-required", Title: "Approvals required", Severity: mediumSeverity, Enabled: true, Reference: rulesetsDocs,
 		Description: "Pull requests need at least minApprovals approving reviews.",
 		Parameters:  map[string]Parameter{"minApprovals": {Default: 1, Min: 0, Max: 10}}},
-	{ID: "status-checks-required", Title: "Status checks required", Severity: "medium", Enabled: true, Reference: rulesetsDocs,
+	{ID: "status-checks-required", Title: "Status checks required", Severity: mediumSeverity, Enabled: true, Reference: rulesetsDocs,
 		Description: "Required status checks must pass before merging."},
-	{ID: "force-push-blocked", Title: "Force push blocked", Severity: "high", Enabled: true, Reference: rulesetsDocs,
+	{ID: "force-push-blocked", Title: "Force push blocked", Severity: highSeverity, Enabled: true, Reference: rulesetsDocs,
 		Description: "Force pushes to the default branch are blocked."},
-	{ID: "deletion-blocked", Title: "Deletion blocked", Severity: "high", Enabled: true, Reference: rulesetsDocs,
+	{ID: "deletion-blocked", Title: "Deletion blocked", Severity: highSeverity, Enabled: true, Reference: rulesetsDocs,
 		Description: "The default branch cannot be deleted."},
-	{ID: "code-owner-review-required", Title: "Code owner review", Severity: "low", Reference: rulesetsDocs,
+	{ID: "code-owner-review-required", Title: "Code owner review", Severity: lowSeverity, Reference: rulesetsDocs,
 		Description: "Pull requests need a review from a code owner."},
-	{ID: "stale-reviews-dismissed", Title: "Stale reviews dismissed", Severity: "low", Reference: rulesetsDocs,
+	{ID: "stale-reviews-dismissed", Title: "Stale reviews dismissed", Severity: lowSeverity, Reference: rulesetsDocs,
 		Description: "New pushes dismiss earlier approvals."},
-	{ID: "signed-commits-required", Title: "Signed commits", Severity: "low", Reference: rulesetsDocs,
+	{ID: "signed-commits-required", Title: "Signed commits", Severity: lowSeverity, Reference: rulesetsDocs,
 		Description: "Commits on the default branch must be signed."},
-	{ID: "linear-history-required", Title: "Linear history", Severity: "low", Reference: rulesetsDocs,
+	{ID: "linear-history-required", Title: "Linear history", Severity: lowSeverity, Reference: rulesetsDocs,
 		Description: "Merge commits are blocked on the default branch."},
-	{ID: "actions-allowed-restricted", Title: "Allowed Actions restricted", Severity: "medium", Enabled: true, Reference: actionsDocs,
+	{ID: "actions-allowed-restricted", Title: "Allowed Actions restricted", Severity: mediumSeverity, Enabled: true, Reference: actionsDocs,
 		Description: "Only local or selected Actions and reusable workflows may run."},
-	{ID: "actions-sha-pinning-required", Title: "Actions SHA pinning", Severity: "medium", Enabled: true, Reference: actionsDocs,
+	{ID: "actions-sha-pinning-required", Title: "Actions SHA pinning", Severity: mediumSeverity, Enabled: true, Reference: actionsDocs,
 		Description: "Actions must be pinned to a full-length commit SHA."},
 }
 
@@ -403,7 +406,7 @@ func (selector Selector) matches(repository facts.Repository) bool {
 	}
 	matchAny := func(patterns []string) bool {
 		for _, pattern := range patterns {
-			if ok, _ := path.Match(pattern, repository.Name); ok {
+			if ok, err := path.Match(pattern, repository.Name); err == nil && ok {
 				return true
 			}
 		}

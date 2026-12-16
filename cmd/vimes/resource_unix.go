@@ -13,7 +13,7 @@ func resourceUsage() (int64, float64) {
 	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
 		return 0, 0
 	}
-	maxRSS := int64(usage.Maxrss)
+	maxRSS := int64(usage.Maxrss) //nolint:unconvert // Rusage field width varies by architecture.
 	if runtime.GOOS != "darwin" {
 		maxRSS *= 1024
 	}

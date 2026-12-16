@@ -32,7 +32,10 @@ Manage decisions in [docs/adr](docs/adr/README.md), not a consolidated document:
 
 ```sh
 adrs new "Describe one architectural decision"
-adrs generate toc > docs/adr/index.md
+{
+  printf '# Architecture decision records\n\n'
+  adrs generate toc
+} > docs/adr/index.md
 adrs doctor
 ```
 

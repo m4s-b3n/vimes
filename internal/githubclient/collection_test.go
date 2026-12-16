@@ -23,9 +23,13 @@ func TestFetchListFollowsPagination(t *testing.T) {
 		switch request.URL.Query().Get("page") {
 		case "1":
 			writer.Header().Set("Link", fmt.Sprintf("<%s/api/v3/orgs/example/teams?per_page=100&page=2>; rel=\"next\"", serverURL(request)))
-			_, _ = writer.Write([]byte(`[{"slug":"team-one"}]`))
+			if _, err := writer.Write([]byte(`[{"slug":"team-one"}]`)); err != nil {
+				t.Error(err)
+			}
 		case "2":
-			_, _ = writer.Write([]byte(`[{"slug":"team-two"}]`))
+			if _, err := writer.Write([]byte(`[{"slug":"team-two"}]`)); err != nil {
+				t.Error(err)
+			}
 		default:
 			t.Errorf("unexpected page: %s", request.URL.Query().Get("page"))
 		}
@@ -45,7 +49,9 @@ func TestFetchListFollowsPagination(t *testing.T) {
 func TestFetchListReportsForbiddenWithoutClaimingCompleteness(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusForbidden)
-		_, _ = writer.Write([]byte(`{"message":"Resource not accessible by integration"}`))
+		if _, err := writer.Write([]byte(`{"message":"Resource not accessible by integration"}`)); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer server.Close()
 
@@ -63,11 +69,15 @@ func TestFetchListPreservesPartialDataOnLaterPageFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Query().Get("page") == "1" {
 			writer.Header().Set("Link", fmt.Sprintf("<%s/api/v3/orgs/example/teams?per_page=100&page=2>; rel=\"next\"", serverURL(request)))
-			_, _ = writer.Write([]byte(`[{"slug":"team-one"}]`))
+			if _, err := writer.Write([]byte(`[{"slug":"team-one"}]`)); err != nil {
+				t.Error(err)
+			}
 			return
 		}
 		writer.WriteHeader(http.StatusForbidden)
-		_, _ = writer.Write([]byte(`{"message":"denied"}`))
+		if _, err := writer.Write([]byte(`{"message":"denied"}`)); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer server.Close()
 
@@ -84,7 +94,9 @@ func TestFetchListPreservesPartialDataOnLaterPageFailure(t *testing.T) {
 func TestFetchListStopsOnRepeatedPageLink(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Link", fmt.Sprintf("<%s/api/v3/orgs/example/teams?per_page=100&page=2>; rel=\"next\"", serverURL(request)))
-		_, _ = writer.Write([]byte(`[{"slug":"team"}]`))
+		if _, err := writer.Write([]byte(`[{"slug":"team"}]`)); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer server.Close()
 
@@ -150,7 +162,9 @@ func TestCollectWorkflowJobsCapsRunDetails(t *testing.T) {
 		if request.Method != http.MethodGet {
 			t.Fatalf("unexpected method %s", request.Method)
 		}
-		_, _ = writer.Write([]byte(`{"total_count":0,"jobs":[]}`))
+		if _, err := writer.Write([]byte(`{"total_count":0,"jobs":[]}`)); err != nil {
+			t.Error(err)
+		}
 	}))
 	defer server.Close()
 

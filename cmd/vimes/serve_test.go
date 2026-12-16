@@ -54,7 +54,9 @@ func TestServeHealthDistinguishesLivenessAndReadiness(t *testing.T) {
 func TestServeHealthRoutesPrometheusMetrics(t *testing.T) {
 	metrics := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("vimes_metric 1\n"))
+		if _, err := w.Write([]byte("vimes_metric 1\n")); err != nil {
+			t.Error(err)
+		}
 	})
 	handler := (&serveHealth{}).handler(func(context.Context) error { return nil }, metrics)
 	response := httptest.NewRecorder()

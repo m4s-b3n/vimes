@@ -12,15 +12,15 @@ ClusterIP service private; it is not an authenticated public API. See the
 [configuration contract](configuration.md#long-running-collector-mode) for
 endpoint and mounted-header configuration.
 
-| Metric family | Dimensions |
-| --- | --- |
-| Collection attempts and duration | success/failure outcome |
-| GitHub request count per successful sweep | none |
-| Observed repository count | none |
-| Current compliance findings | control ID and bounded finding status |
-| Sampled Actions jobs and duration | bounded job conclusion |
-| Last successful collection timestamp | none |
-| Consecutive unsuccessful OTLP exports, when enabled | none |
+| Metric family                                       | Dimensions                            |
+| --------------------------------------------------- | ------------------------------------- |
+| Collection attempts and duration                    | success/failure outcome               |
+| GitHub request count per successful sweep           | none                                  |
+| Observed repository count                           | none                                  |
+| Current compliance findings                         | control ID and bounded finding status |
+| Sampled Actions jobs and duration                   | bounded job conclusion                |
+| Last successful collection timestamp                | none                                  |
+| Consecutive unsuccessful OTLP exports, when enabled | none                                  |
 
 Repository names, job IDs, URLs, and arbitrary messages are not metric
 dimensions. Metrics are aggregates of the latest published report, not a

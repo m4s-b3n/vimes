@@ -128,11 +128,11 @@ func executeDashboardQueries(t *testing.T, db *Database, organization string, na
 	dashboards := readDashboards(t)
 	quotedOrganization := "'" + strings.ReplaceAll(organization, "'", "''") + "'"
 	for _, name := range names {
-		dashboard, found := dashboards[name]
+		board, found := dashboards[name]
 		if !found {
 			t.Fatalf("dashboard %s not found", name)
 		}
-		for _, panel := range dashboard.Panels {
+		for _, panel := range board.Panels {
 			for _, target := range panel.Targets {
 				query := strings.ReplaceAll(target.RawSQL, "${organization:sqlstring}", quotedOrganization)
 				query = timeFilter.ReplaceAllString(query, "$1 >= now() - interval '30 days'")
