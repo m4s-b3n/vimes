@@ -25,7 +25,10 @@ From the repository root:
 ```sh
 adrs new "Describe one architectural decision"
 adrs status 12 accepted
-adrs generate toc > docs/adr/index.md
+{
+  printf '# Architecture decision records\n\n'
+  adrs generate toc
+} > docs/adr/index.md
 adrs doctor
 ```
 
@@ -48,7 +51,10 @@ that already exists (as ADR-0011 replaced ADR-0005):
 adrs status 11 accepted
 adrs status 5 superseded --by 11
 adrs link 11 Supersedes 5
-adrs generate toc > docs/adr/index.md
+{
+  printf '# Architecture decision records\n\n'
+  adrs generate toc
+} > docs/adr/index.md
 adrs doctor
 ```
 
@@ -64,5 +70,6 @@ rewriting an accepted choice. Correct factual errors with review. The initial
 migration preserved IDs 1-7; ADR-0006 captures the maintainer's Kubernetes change
 before the former deployment proposal was accepted.
 
-`index.md` is tool-generated. Regenerate it when records are added/renamed.
+`index.md` is generated from the tool's table of contents with a stable heading.
+Regenerate it when records are added or renamed.
 `adrs doctor` treats warnings as errors; keep numbering, metadata, and links valid.

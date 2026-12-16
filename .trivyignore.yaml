@@ -1,0 +1,5 @@
+misconfigurations:
+  - id: DS-0026
+    paths:
+      - examples/k3d/Dockerfile
+    statement: Kubernetes health probes monitor the collector; Docker HEALTHCHECK is not used.

@@ -94,7 +94,7 @@ bash examples/k3d/up.sh --upgrade --collector-mode serve \
   --kubeconfig .local/vimes-k3d/kubeconfig
 ```
 
-If running in a remote VS Code devcontainer, forward port `3000` to your
+If running in a remote Visual Studio Code devcontainer, forward port `3000` to your
 machine from the **Ports** panel and use the local port shown there.
 
 If CronJob startup fails, check the Job's pod using the same kubeconfig:
@@ -125,10 +125,25 @@ These are Helm values, not options for the bundled launcher. Install into
 a separate namespace; don't switch a running bundled installation
 in place, because Helm would remove the bundled workloads and their data.
 
-| Value                    | What to provide before installing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bundledPostgres: false` | A database owned by a non-superuser role. Supply the `inventory-database` Secret (`url`, verified TLS) and `postgres-ca` ConfigMap (`ca.crt`). CronJob mode runs `migrate` on every scan; serve mode runs it in the Deployment init container. After the first scan, run [reporting-role.sql](../../deploy/postgres/reporting-role.sql) as the owner role, which needs `CREATEROLE` (usage is in the file header). Set `reporting.host` (and `database`, `user`) and the `grafana-reporting` Secret (`password`). |
-| `bundledGrafana: false`  | The chart publishes ConfigMaps for the [Grafana chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana) sidecars: `grafana_datasource`, `grafana_alert`, and `grafana_dashboard` (folder annotation `grafana_folder: Vimes`). See the values below.                                                                                                                                                                                                                                     |
+### PostgreSQL
+
+Set `bundledPostgres: false` and provide a non-superuser-owned database. Supply
+the `inventory-database` Secret (`url`, verified TLS) and `postgres-ca`
+ConfigMap (`ca.crt`). CronJob mode runs `migrate` on every scan; serve mode runs
+it in the Deployment init container.
+
+After the first scan, run
+[reporting-role.sql](../../deploy/postgres/reporting-role.sql) as the owner
+role, which needs `CREATEROLE` (usage is in the file header). Set
+`reporting.host` (and `database`, `user`) and the `grafana-reporting` Secret
+(`password`).
+
+### Grafana
+
+Set `bundledGrafana: false`. The chart publishes ConfigMaps for the
+[Grafana chart](https://github.com/grafana-community/helm-charts/tree/main/charts/grafana)
+sidecars: `grafana_datasource`, `grafana_alert`, and `grafana_dashboard` (folder
+annotation `grafana_folder: Vimes`). See the values below.
 
 Both modes still need the `github-app` Secret (`key.pem`). Bundled Grafana
 also needs `grafana-login` (`password`). For bundled PostgreSQL, see the Secret

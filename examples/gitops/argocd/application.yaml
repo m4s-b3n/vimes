@@ -17,6 +17,7 @@ spec:
         conditionalRequests: true
         bundledPostgres: false
         bundledGrafana: false
+        # checkov:skip=CKV_SECRET_6:This is a Secret resource name, not credential data.
         migrationDatabaseSecret: vimes-migration-database
         imagePullPolicy: IfNotPresent
         images:

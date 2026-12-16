@@ -70,7 +70,7 @@ permissions, support, licenses, and advisories at implementation time.
   as proof of delivery.
 - [OTel CI/CD semantic conventions](https://opentelemetry.io/docs/specs/semconv/cicd/):
   release-candidate status at research time; not assumed stable.
-- [OTel GitHub receiver README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/githubreceiver/README.md)
+- [OTel GitHub receiver readme](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/githubreceiver/README.md)
   and [metadata](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/githubreceiver/metadata.yaml):
   alpha metrics/traces, scraping and webhook tracing scope. Checked
   2026-12-15: semconv 1.43.0; every metric is `development` stability; metrics
@@ -162,6 +162,10 @@ permissions, support, licenses, and advisories at implementation time.
 
 ## Architecture records and development tooling
 
+- [Trivy v0.74 configuration](https://trivy.dev/docs/v0.74/guide/references/configuration/config-file/)
+  and [filtering](https://trivy.dev/docs/v0.74/guide/configuration/filtering/):
+  config-file options, explicit YAML ignore-file selection, and path-scoped
+  `.trivyignore.yaml` exceptions. Checked 2026-12-16.
 - [MADR](https://adr.github.io/madr/) and
   [MADR 4.0.0](https://github.com/adr/madr/releases/tag/4.0.0):
   established Markdown decision framework; concise sections selected as needed.

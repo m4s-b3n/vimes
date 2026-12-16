@@ -112,7 +112,7 @@ future SDK POC. Do not implement both engines by default.
 
 The initial Go integration now tests the chosen API, undefined/invalid outputs,
 pre-canceled compile contexts, evaluation deadlines, input/policy size caps,
-strict builtin errors, and disabled `http.send` / `net.lookup_ip_addr`
+strict built-in errors, and disabled `http.send` / `net.lookup_ip_addr`
 built-ins. OPA preparation has a policy-size cap; the integration does not claim
 that a context deadline interrupts compilation. Remaining gates include
 adversarial-policy review, a complete built-in capability audit,

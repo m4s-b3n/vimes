@@ -56,22 +56,55 @@ scope or claim mapping for groups. Register the exact Grafana
 not the example or Git. Test the provider's issuer, audience, claim mapping,
 and session revocation with your pinned release before opening access.
 
+### Session lifetime and the OIDC revocation gap
+
+OIDC is used to establish a Grafana session; it does not make Grafana consult
+the identity provider on every dashboard or query request. After login, Grafana
+maintains its own session. Removing someone from the IdP group or ending their
+IdP session prevents a later login, but does not necessarily invalidate a
+Grafana session that already exists. In the isolated test, the old Grafana
+session continued to read data after IdP logout and group removal. This is why
+IdP logout alone is not an offboarding procedure.
+
+For the initial private pilot, cap the Grafana session to eight hours and
+inactive time to 30 minutes. These limits reduce the time an unattended or
+missed session remains usable; they do not provide immediate revocation. Set
+them in the Grafana `[auth]` section and verify the behavior against the pinned
+Grafana release:
+
+```ini
+[auth]
+login_maximum_lifetime_duration = 8h
+login_maximum_inactive_lifetime_duration = 30m
+```
+
+These are Vimes' initial operator recommendations, not settings Vimes deploys
+or enforces. Grafana documents both lifetimes in its
+[authentication configuration](https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/)
+(checked 2026-12-16).
+Keep the prompt and logout behavior usable for your operators, but do not lengthen
+the cap without reviewing the risk of stale access.
+
 ## Revoke access
 
 1. Remove the user from the reporting group and revoke their identity provider
-   sessions. This prevents a new login once group changes take effect.
-2. Revoke the user's active Grafana sessions too. On self-hosted Grafana, a
-   server administrator can use the
+   sessions. This blocks new authentication once the provider applies the
+   change, but does not revoke Grafana's existing session.
+2. Immediately revoke the user's active Grafana sessions. On self-hosted
+   Grafana, a server administrator can use the
    [user logout API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/admin/#logout-user)
    (`POST /api/admin/users/:id/logout`) to revoke all of that user's Grafana
-   sessions. This API requires server-administrator Basic authentication,
-   not a service account token. Keep it separate from reporting access.
-3. Check both an existing session and a new sign-in. Neither should be able
-   to retrieve a dashboard or run a reporting query.
+   sessions. The API requires server-administrator Basic authentication, not a
+   service-account token. Keep this break-glass credential outside reporting
+   access and use it only through the operator's approved procedure.
+3. Verify that the user's old browser session and a new sign-in can no longer
+   retrieve dashboards or run reporting queries. Record the test result.
 
-Do not assume identity provider logout invalidates an existing Grafana
-session. Without explicit Grafana logout, that session remained active in
-the test below.
+Grafana's Admin API is a legacy `/api` route in Grafana 13; Grafana documents
+that these routes remain supported while new API work moves to `/apis`
+(checked 2026-12-16). Recheck the supported revocation route when upgrading
+Grafana. If the route is unavailable, treat session revocation as an unresolved
+security incident rather than assuming IdP logout was sufficient.
 
 ## Verify before inviting users
 

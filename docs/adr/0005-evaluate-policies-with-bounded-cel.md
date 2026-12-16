@@ -4,8 +4,8 @@ title: Evaluate policies with bounded CEL
 status: superseded
 date: 2026-12-14
 links:
-- target: 11
-  kind: supersededby
+  - target: 11
+    kind: supersededby
 ---
 
 # Evaluate policies with bounded CEL

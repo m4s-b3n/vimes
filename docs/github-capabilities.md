@@ -20,26 +20,26 @@ Keep App private keys separate from routine worker tokens. Do not require a
 classic broad PAT for the normal onboarding path.
 
 Use the least-privilege profile below for the first pilot. Permission names are
-the GitHub App settings; the API's `X-Accepted-GitHub-Permissions` response
+the GitHub App settings; the APIs `X-Accepted-GitHub-Permissions` response
 header can list alternative accepted permissions. Recheck the App installation
 after any permission change. Add optional scopes only when the corresponding
 module is enabled.
 
-| Capability | Representative endpoints | GitHub App permission |
-| --- | --- | --- |
-| Installed repository inventory | `GET /installation/repositories`; `GET /repos/{owner}/{repo}` | Repository **Metadata: read**; installation selection defines scope |
-| Organization teams | `GET /orgs/{org}/teams` | Organization **Members: read** |
-| Repository rulesets, including parents | `GET /repos/{owner}/{repo}/rulesets?includes_parents=true` | API accepts `metadata=read` or `rulesets=read`; Metadata is available in the App settings and is sufficient |
-| Effective active branch rules | `GET /repos/{owner}/{repo}/rules/branches/{branch}` | Repository **Metadata: read** |
-| Legacy branch protection | `GET /repos/{owner}/{repo}/branches/{branch}/protection` | Repository **Administration: read** |
-| Repository runners | `GET /repos/{owner}/{repo}/actions/runners` | Repository **Administration: read** |
-| Organization runners and groups | `GET /orgs/{org}/actions/runners`; `.../runner-groups` | Organization **Self-hosted runners: read** |
-| Workflow runs, jobs, and job logs | `GET /repos/{owner}/{repo}/actions/runs`; job/log endpoints | Repository **Actions: read**; raw log ingestion remains opt-in |
-| Organization Actions policy settings (optional) | `GET /orgs/{org}/actions/permissions` | Organization **Administration: read** |
-| Repository Actions policy settings (optional) | `GET /repos/{owner}/{repo}/actions/permissions` | Repository **Administration: read** |
-| Deployments/statuses (DORA, later) | `GET /repos/{owner}/{repo}/deployments` and statuses | Repository **Deployments: read** |
-| Pull requests (DORA, later) | `GET /repos/{owner}/{repo}/pulls` | Repository **Pull requests: read** |
-| Commit metadata (DORA, later) | `GET /repos/{owner}/{repo}/commits` | Repository **Contents: read** |
+| Capability                                      | Representative endpoints                                      | GitHub App permission                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Installed repository inventory                  | `GET /installation/repositories`; `GET /repos/{owner}/{repo}` | Repository **Metadata: read**; installation selection defines scope                                         |
+| Organization teams                              | `GET /orgs/{org}/teams`                                       | Organization **Members: read**                                                                              |
+| Repository rulesets, including parents          | `GET /repos/{owner}/{repo}/rulesets?includes_parents=true`    | API accepts `metadata=read` or `rulesets=read`; Metadata is available in the App settings and is sufficient |
+| Effective active branch rules                   | `GET /repos/{owner}/{repo}/rules/branches/{branch}`           | Repository **Metadata: read**                                                                               |
+| Legacy branch protection                        | `GET /repos/{owner}/{repo}/branches/{branch}/protection`      | Repository **Administration: read**                                                                         |
+| Repository runners                              | `GET /repos/{owner}/{repo}/actions/runners`                   | Repository **Administration: read**                                                                         |
+| Organization runners and groups                 | `GET /orgs/{org}/actions/runners`; `.../runner-groups`        | Organization **Self-hosted runners: read**                                                                  |
+| Workflow runs, jobs, and job logs               | `GET /repos/{owner}/{repo}/actions/runs`; job/log endpoints   | Repository **Actions: read**; raw log ingestion remains opt-in                                              |
+| Organization Actions policy settings (optional) | `GET /orgs/{org}/actions/permissions`                         | Organization **Administration: read**                                                                       |
+| Repository Actions policy settings (optional)   | `GET /repos/{owner}/{repo}/actions/permissions`               | Repository **Administration: read**                                                                         |
+| Deployments/statuses (DORA, later)              | `GET /repos/{owner}/{repo}/deployments` and statuses          | Repository **Deployments: read**                                                                            |
+| Pull requests (DORA, later)                     | `GET /repos/{owner}/{repo}/pulls`                             | Repository **Pull requests: read**                                                                          |
+| Commit metadata (DORA, later)                   | `GET /repos/{owner}/{repo}/commits`                           | Repository **Contents: read**                                                                               |
 
 Repository **Metadata: read** is the baseline. Do not enable repository
 **Workflows: write**, secrets, or other write permissions. GitHub App permission
@@ -48,11 +48,29 @@ unavailable evidence rather than assuming old observations remain complete.
 
 ### Plan and org-ruleset boundary
 
-| GitHub plan | Supported scope and permission implication |
-| --- | --- |
-| Free organization | Public-repository rulesets and the above repository-level checks are in scope. GitHub documents organization-wide rulesets for Team and Enterprise plans. A live `GET /orgs/{org}/rulesets` using an installation token with `organization_administration: write` returned `403 Upgrade to GitHub Team to enable this feature.` This is a plan limitation, not a missing permission; do not treat it as a protection violation. |
-| Team / Enterprise Cloud organization | Organization-wide rulesets may be available, subject to the installed App's permissions. The API currently advertises `organization_administration=write` **or** `organization_rulesets=read` for `GET /orgs/{org}/rulesets`. The App permission catalogue may not expose the read-only alternative. Do not silently substitute Administration: write in a production profile; if unavailable, report org-wide ruleset inventory as unsupported/unavailable. |
-| Enterprise account scope | Enterprise rulesets, enterprise runner groups, hosted-runner management, and audit are separate modules requiring enterprise permissions. They are not part of the organization-level first slice. |
+#### Free organization
+
+Public-repository rulesets and the repository-level checks above are in scope.
+GitHub documents organization-wide rulesets for Team and Enterprise plans. A
+live `GET /orgs/{org}/rulesets` using an installation token with
+`organization_administration: write` returned `403 Upgrade to GitHub Team to
+enable this feature.` This is a plan limitation, not a missing permission; do
+not treat it as a protection violation.
+
+#### Team / Enterprise Cloud organization
+
+Organization-wide rulesets may be available, subject to the installed App's
+permissions. The API currently advertises `organization_administration=write`
+**or** `organization_rulesets=read` for `GET /orgs/{org}/rulesets`. The App
+permission catalogue may not expose the read-only alternative. Do not silently
+substitute Administration: write in a production profile; if unavailable,
+report org-wide ruleset inventory as unsupported or unavailable.
+
+#### Enterprise account scope
+
+Enterprise rulesets, enterprise runner groups, hosted-runner management, and
+audit are separate modules requiring enterprise permissions. They are not part
+of the organization-level first slice.
 
 Organization-wide rulesets do not require a separate endpoint for the first
 default-branch check: inspect repository rulesets with parents and the effective

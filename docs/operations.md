@@ -5,13 +5,13 @@ released product. See [roadmap](roadmap.md) for release gates.
 
 ## Deployment profiles
 
-| Profile                      | Components                                                 | Intended use / limitation                                                        |
-| ---------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Local development/test       | k3d + Vimes Helm chart; small bundled dependencies         | Reproducible local path; not a production HA reference                           |
-| Self-hosted Kubernetes       | Vimes chart + bundled/external standard components         | Existing cluster or explicitly operated lightweight Kubernetes; backups required |
-| Existing enterprise platform | Vimes chart + external DB/Grafana/telemetry                | Reuse adopter ingress, secrets, and GitOps; no duplicate services                |
-| Cloud, future                | Same chart on an existing or deliberately selected cluster | Region/workload quote required; no dedicated AKS default                         |
-| Shared SaaS, later           | Tenant-aware control/data plane                            | Blocked on authorization, isolation, quotas, recovery, and legal gates           |
+| Profile                      | Components                                                 | Intended use / limitation                                                                |
+| ---------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Local development/test       | k3d + Vimes Helm chart; small bundled dependencies         | Reproducible local path; not a production HA reference                                   |
+| Self-hosted Kubernetes       | Vimes chart + bundled/external standard components         | Existing cluster or explicitly operated lightweight Kubernetes; backups required         |
+| Existing enterprise platform | Vimes chart + external DB/Grafana/telemetry                | Reuse adopter ingress, secrets, and GitOps; no duplicate services                        |
+| Cloud, future                | Same chart on an existing or deliberately selected cluster | Region/workload quote required; no dedicated Azure Kubernetes Service cluster by default |
+| Shared SaaS, later           | Tenant-aware control/data plane                            | Blocked on authorization, isolation, quotas, recovery, and legal gates                   |
 
 Do not install Argo CD/Flux, a database operator, or a whole monitoring stack just
 to run Vimes. Do not scale a polling scheduler to zero without another wake-up
@@ -69,11 +69,11 @@ scenarios until pilots establish a workload.
 Illustration: four requests per repository per sweep, every 15 minutes, all
 returning changed data and excluding pagination/details/job APIs:
 
-| Repositories | Requests/hour | Policy series if exported per repo x 10 policies x 5 statuses |
-| ------------ | ------------- | ------------------------------------------------------------- |
-| 100          | 1,600         | 5,000                                                         |
-| 1,000        | 16,000        | 50,000                                                        |
-| 10,000       | 160,000       | 500,000                                                       |
+| Repositories | Requests/hour | Policy series if exported per repository x 10 policies x 5 statuses |
+| ------------ | ------------- | ------------------------------------------------------------------- |
+| 100          | 1,600         | 5,000                                                               |
+| 1,000        | 16,000        | 50,000                                                              |
+| 10,000       | 160,000       | 500,000                                                             |
 
 These are arithmetic models, **not benchmarks or a complete request estimate**.
 A GitHub App installation starts at 5,000 requests/hour; eligible Enterprise
@@ -108,7 +108,7 @@ monthly cost = compute + database/storage/IO + backup retention
 ```
 
 Example lower-bound log model: 1,000 jobs/day x 1 MiB/job x 30 days is about
-29.3 GiB/month of uncompressed payload before indexes, retries, or replicas.
+29.3 GiB/month of uncompressed payload before indices, retries, or replicas.
 That is an assumption, not measured customer usage.
 
 Azure prices depend on region, currency, SKU, HA, retention, and negotiated

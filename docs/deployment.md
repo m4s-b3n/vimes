@@ -19,7 +19,8 @@ most teams already run clusters. Kubernetes improves alignment with the target
 platform audience but adds entry cost for others.
 
 k3d runs k3s in Docker; it is not the production HA reference. Do not create a
-dedicated AKS cluster, install ARC, or add an operator automatically.
+dedicated Azure Kubernetes Service cluster, install ARC, or add an operator
+automatically.
 Vimes can monitor runners that are not hosted on Kubernetes.
 
 ## Per-component modes

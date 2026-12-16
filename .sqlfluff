@@ -1,2 +1,7 @@
 [sqlfluff]
 dialect = postgres
+templater = placeholder
+
+[sqlfluff:templater:placeholder]
+param_regex = :'(?P<param_name>[A-Za-z_][A-Za-z0-9_]*)'
+reader_password = 'lint-placeholder'
