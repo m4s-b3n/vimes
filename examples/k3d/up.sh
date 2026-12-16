@@ -15,24 +15,35 @@ org='' app_id='' key_file='' kubeconfig='' webhook_file='' otlp_endpoint='' otlp
 read_branch_metadata=false conditional_requests=false upgrade=false collector_mode=cronjob interval=30m
 while (($#)); do
   case "$1" in
-    --help|-h) usage; exit 0 ;;
-    --read-branch-metadata) read_branch_metadata=true; shift ;;
-    --conditional-requests) conditional_requests=true; shift ;;
+    --help | -h)
+      usage
+      exit 0
+      ;;
+    --read-branch-metadata)
+      read_branch_metadata=true
+      shift
+      ;;
+    --conditional-requests)
+      conditional_requests=true
+      shift
+      ;;
     --interval)
       if (($# < 2)) || [[ ! "$2" =~ ^[1-9][0-9]*(s|m|h)$ ]]; then
         printf 'Expected a Go duration such as 30m for --interval\n' >&2
         exit 2
       fi
       interval=$2
-      shift 2 ;;
+      shift 2
+      ;;
     --collector-mode)
       if (($# < 2)) || [[ "$2" != cronjob && "$2" != serve ]]; then
         printf 'Expected cronjob or serve for --collector-mode\n' >&2
         exit 2
       fi
       collector_mode=$2
-      shift 2 ;;
-    --otlp-endpoint|--otlp-headers-file)
+      shift 2
+      ;;
+    --otlp-endpoint | --otlp-headers-file)
       if (($# < 2)) || [[ -z "$2" || "$2" == --* ]]; then
         printf 'Missing value for %s\n' "$1" >&2
         exit 2
@@ -41,9 +52,13 @@ while (($#)); do
         --otlp-endpoint) otlp_endpoint=$2 ;;
         --otlp-headers-file) otlp_headers_file=$2 ;;
       esac
-      shift 2 ;;
-    --upgrade) upgrade=true; shift ;;
-    --org|--app-id|--key-file|--kubeconfig|--alert-webhook-url-file)
+      shift 2
+      ;;
+    --upgrade)
+      upgrade=true
+      shift
+      ;;
+    --org | --app-id | --key-file | --kubeconfig | --alert-webhook-url-file)
       if (($# < 2)) || [[ -z "$2" || "$2" == --* ]]; then
         printf 'Missing value for %s\n' "$1" >&2
         exit 2
@@ -55,13 +70,17 @@ while (($#)); do
         --kubeconfig) kubeconfig=$2 ;;
         --alert-webhook-url-file) webhook_file=$2 ;;
       esac
-      shift 2 ;;
-    *) usage >&2; exit 2 ;;
+      shift 2
+      ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
   esac
 done
 
 if [[ ! "$org" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ || ! "$app_id" =~ ^[1-9][0-9]*$ ||
-      ! -f "$key_file" || ! -r "$key_file" || -z "$kubeconfig" ]]; then
+  ! -f "$key_file" || ! -r "$key_file" || -z "$kubeconfig" ]]; then
   usage >&2
   exit 2
 fi
@@ -85,7 +104,7 @@ if [[ -n "$otlp_headers_file" && -z "$otlp_endpoint" ]]; then
   printf '%s\n' '--otlp-headers-file requires --otlp-endpoint.' >&2
   exit 2
 fi
-if [[ "$upgrade" == false && ( -e "$kubeconfig" || -L "$kubeconfig" ) ]]; then
+if [[ "$upgrade" == false && (-e "$kubeconfig" || -L "$kubeconfig") ]]; then
   printf 'Refusing to overwrite the kubeconfig: %s\n' "$kubeconfig" >&2
   exit 2
 fi
@@ -184,26 +203,35 @@ fi
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 7 -sha256 \
   -subj '/CN=Vimes local PostgreSQL CA' -addext 'basicConstraints=critical,CA:TRUE' \
-  -keyout "$tmp/ca.key" -out "$tmp/ca.crt" 2>"$tmp/openssl.log" || { cat "$tmp/openssl.log" >&2; exit 1; }
+  -keyout "$tmp/ca.key" -out "$tmp/ca.crt" 2>"$tmp/openssl.log" || {
+  cat "$tmp/openssl.log" >&2
+  exit 1
+}
 openssl req -new -newkey rsa:2048 -nodes -subj '/CN=postgres' \
-  -keyout "$tmp/tls.key" -out "$tmp/tls.csr" 2>"$tmp/openssl.log" || { cat "$tmp/openssl.log" >&2; exit 1; }
-printf 'subjectAltName=DNS:postgres\nextendedKeyUsage=serverAuth\n' > "$tmp/tls.ext"
+  -keyout "$tmp/tls.key" -out "$tmp/tls.csr" 2>"$tmp/openssl.log" || {
+  cat "$tmp/openssl.log" >&2
+  exit 1
+}
+printf 'subjectAltName=DNS:postgres\nextendedKeyUsage=serverAuth\n' >"$tmp/tls.ext"
 openssl x509 -req -in "$tmp/tls.csr" -CA "$tmp/ca.crt" -CAkey "$tmp/ca.key" \
   -CAcreateserial -days 7 -sha256 -extfile "$tmp/tls.ext" -out "$tmp/tls.crt"
 
 admin=$(openssl rand -hex 24)
-printf '%s' "$admin" > "$tmp/admin"
+printf '%s' "$admin" >"$tmp/admin"
 reader=$(openssl rand -hex 24)
 login=$(openssl rand -hex 24)
-printf '%s' "$reader" > "$tmp/reader"
-printf '%s' "$login" > "$tmp/login"
+printf '%s' "$reader" >"$tmp/reader"
+printf '%s' "$login" >"$tmp/login"
 printf 'postgres://postgres:%s@postgres:5432/vimes?sslmode=verify-full&sslrootcert=/ca/ca.crt' \
-  "$admin" > "$tmp/db-url"
+  "$admin" >"$tmp/db-url"
 unset admin reader login
 
 mkdir -p -- "$(dirname -- "$kubeconfig")"
 k3d cluster create --config "$example/k3d.yaml"
-(set -o noclobber; k3d kubeconfig get "$cluster" > "$kubeconfig")
+(
+  set -o noclobber
+  k3d kubeconfig get "$cluster" >"$kubeconfig"
+)
 k3d image import "$image" --cluster "$cluster"
 "${k[@]}" create namespace "$namespace"
 "${k[@]}" create secret generic github-app \

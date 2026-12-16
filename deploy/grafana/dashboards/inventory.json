@@ -2,9 +2,7 @@
   "uid": "vimes-github-inventory",
   "title": "Vimes - GitHub inventory",
   "description": "Repositories visible to the GitHub App, from the latest complete scan.",
-  "tags": [
-    "vimes"
-  ],
+  "tags": ["vimes"],
   "editable": false,
   "graphTooltip": 1,
   "refresh": "5m",
@@ -19,9 +17,7 @@
     {
       "title": "Vimes dashboards",
       "type": "dashboards",
-      "tags": [
-        "vimes"
-      ],
+      "tags": ["vimes"],
       "asDropdown": true,
       "includeVars": true,
       "keepTime": true
@@ -106,9 +102,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -170,9 +164,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -233,9 +225,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -296,9 +286,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -389,22 +377,15 @@
       },
       "options": {
         "pieType": "donut",
-        "displayLabels": [
-          "value"
-        ],
+        "displayLabels": ["value"],
         "legend": {
           "displayMode": "table",
           "placement": "right",
           "showLegend": true,
-          "values": [
-            "value",
-            "percent"
-          ]
+          "values": ["value", "percent"]
         },
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },

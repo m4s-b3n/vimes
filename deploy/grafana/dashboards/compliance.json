@@ -2,9 +2,7 @@
   "uid": "vimes-compliance",
   "title": "Vimes - Compliance baseline",
   "description": "Repository settings checked against the versioned Vimes baseline (vimes.dev/baseline/v1alpha1) plus your own controls. Red needs action, orange needs evidence, purple is an accepted exception.",
-  "tags": [
-    "vimes"
-  ],
+  "tags": ["vimes"],
   "editable": false,
   "graphTooltip": 1,
   "refresh": "5m",
@@ -19,9 +17,7 @@
     {
       "title": "Vimes dashboards",
       "type": "dashboards",
-      "tags": [
-        "vimes"
-      ],
+      "tags": ["vimes"],
       "asDropdown": true,
       "includeVars": true,
       "keepTime": true
@@ -114,9 +110,7 @@
         "showThresholdMarkers": true,
         "showThresholdLabels": false,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         }
@@ -181,9 +175,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -249,9 +241,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -313,9 +303,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -380,9 +368,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -444,9 +430,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },

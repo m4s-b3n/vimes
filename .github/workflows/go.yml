@@ -15,6 +15,12 @@ permissions: {}
 jobs:
   lint:
     uses: infinite-automations/workflows/.github/workflows/lint.yml@3845021651366a83387f500a79ff7b63a4cc29f5 # Super-Linter v9.0.0
+    with:
+      extra-env-vars: >-
+        KUBERNETES_KUBECONFORM_OPTIONS=-schema-location default
+        -schema-location schemas/{{.ResourceKind}}.{{.ResourceAPIVersion}}.schema.json
+        -schema-location schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+        -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/c8d113b36f975e6aa942b34a80a2074d242dea08/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
     permissions:
       contents: read
       packages: read

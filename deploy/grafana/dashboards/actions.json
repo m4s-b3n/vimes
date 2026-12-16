@@ -2,9 +2,7 @@
   "uid": "vimes-actions",
   "title": "Vimes - Actions and runners",
   "description": "Self-hosted runner fleet and sampled workflow job outcomes. Job figures sample recent runs per repository; they are indicators, not fleet-wide SLOs.",
-  "tags": [
-    "vimes"
-  ],
+  "tags": ["vimes"],
   "editable": false,
   "graphTooltip": 1,
   "refresh": "5m",
@@ -19,9 +17,7 @@
     {
       "title": "Vimes dashboards",
       "type": "dashboards",
-      "tags": [
-        "vimes"
-      ],
+      "tags": ["vimes"],
       "asDropdown": true,
       "includeVars": true,
       "keepTime": true
@@ -106,9 +102,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -169,9 +163,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -236,9 +228,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -299,9 +289,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -363,9 +351,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -436,9 +422,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -508,9 +492,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -601,21 +583,15 @@
       },
       "options": {
         "pieType": "donut",
-        "displayLabels": [
-          "value"
-        ],
+        "displayLabels": ["value"],
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true,
-          "values": [
-            "value"
-          ]
+          "values": ["value"]
         },
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -738,21 +714,15 @@
       },
       "options": {
         "pieType": "donut",
-        "displayLabels": [
-          "value"
-        ],
+        "displayLabels": ["value"],
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": true,
-          "values": [
-            "value"
-          ]
+          "values": ["value"]
         },
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },

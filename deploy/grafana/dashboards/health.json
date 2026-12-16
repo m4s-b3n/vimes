@@ -2,9 +2,7 @@
   "uid": "vimes-health",
   "title": "Vimes - Collection health",
   "description": "Self-monitoring: is Vimes collecting fresh, complete evidence within budget, and what does it cost?",
-  "tags": [
-    "vimes"
-  ],
+  "tags": ["vimes"],
   "editable": false,
   "graphTooltip": 1,
   "refresh": "5m",
@@ -19,9 +17,7 @@
     {
       "title": "Vimes dashboards",
       "type": "dashboards",
-      "tags": [
-        "vimes"
-      ],
+      "tags": ["vimes"],
       "asDropdown": true,
       "includeVars": true,
       "keepTime": true
@@ -133,9 +129,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "/.*/",
           "values": false
         },
@@ -205,9 +199,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -278,9 +270,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -342,9 +332,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -407,9 +395,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -479,9 +465,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -713,9 +697,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -777,9 +759,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -840,9 +820,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },
@@ -908,9 +886,7 @@
         "textMode": "value",
         "wideLayout": true,
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
+          "calcs": ["lastNotNull"],
           "fields": "",
           "values": false
         },

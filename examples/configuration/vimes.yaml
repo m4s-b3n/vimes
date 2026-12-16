@@ -20,7 +20,7 @@ storage:
 policy:
   controls:
     approvals-required:
-      parameters: {minApprovals: 2}
+      parameters: { minApprovals: 2 }
     signed-commits-required:
       enabled: true
       repositories:
@@ -32,7 +32,7 @@ policy:
     - id: no-public-archives
       title: Archived repositories are private
       severity: low
-      repositories: {includeArchived: true}
+      repositories: { includeArchived: true }
       rego: |
         package vimes.main
 

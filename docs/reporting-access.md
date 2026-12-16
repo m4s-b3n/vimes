@@ -31,7 +31,7 @@ dashboards and alert definitions without operating another Grafana server.
    in the adopter's reviewed deployment configuration.
 
 For Generic OAuth on a Grafana version that supports ID token signature
-validation (verified in upstream `v13.0.0` source, not the bundled `12.3.8`),
+validation (tested with `13.0.2`, not the bundled `12.3.8`),
 use the provider's [configuration guide](https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/generic-oauth/).
 For example, with groups supplied as an array, these settings complement the
 provider's endpoint and client configuration:
@@ -56,20 +56,43 @@ scope or claim mapping for groups. Register the exact Grafana
 not the example or Git. Test the provider's issuer, audience, claim mapping,
 and session revocation with your pinned release before opening access.
 
+## Revoke access
+
+1. Remove the user from the reporting group and revoke their identity provider
+   sessions. This prevents a new login once group changes take effect.
+2. Revoke the user's active Grafana sessions too. On self-hosted Grafana, a
+   server administrator can use the
+   [user logout API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/api-legacy/admin/#logout-user)
+   (`POST /api/admin/users/:id/logout`) to revoke all of that user's Grafana
+   sessions. This API requires server-administrator Basic authentication,
+   not a service account token. Keep it separate from reporting access.
+3. Check both an existing session and a new sign-in. Neither should be able
+   to retrieve a dashboard or run a reporting query.
+
+Do not assume identity provider logout invalidates an existing Grafana
+session. Without explicit Grafana logout, that session remained active in
+the test below.
+
 ## Verify before inviting users
 
-| Test | Expected result |
-| --- | --- |
-| Unauthenticated dashboard or `/api/ds/query` request | No reporting data |
-| Signed-in user outside `vimes-readers` | Denied, including direct API access |
-| Authorized Viewer | Reads dashboards and reporting queries; cannot edit provisioning or users |
-| Remove a test user from the group and revoke their session | New sign-in and prior session no longer grant access |
-| PostgreSQL login as the reporting role | Reporting views only; base evidence and cache queries are denied |
+| Test                                                                            | Expected result                                                           |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Unauthenticated dashboard or `/api/ds/query` request                            | No reporting data                                                         |
+| Signed-in user outside `vimes-readers`                                          | Denied, including direct API access                                       |
+| Authorized Viewer                                                               | Reads dashboards and reporting queries; cannot edit provisioning or users |
+| Remove a test user from the group and revoke both provider and Grafana sessions | New sign-in and prior session no longer grant access                      |
+| PostgreSQL login as the reporting role                                          | Reporting views only; base evidence and cache queries are denied          |
 
 Test the first four through the real access endpoint. Do not treat successful
 login, k3d tests, or an identity-provider config snippet as a completed OIDC
 acceptance test.
 
-The bundled k3d pilot returned HTTP 401 for anonymous dashboard discovery and
-data queries and returned the Overview dashboard for an authenticated request.
-The adopter's OIDC provider and user groups still need the checks above.
+On 2026-12-15, an isolated Grafana 13.0.2 and Keycloak 26.8.3 test used HTTPS
+and synthetic identities. Anonymous and non-member requests to the Overview
+and query API returned `401`. A group member read the Overview and successfully
+queried a disposable PostgreSQL fixture, but received `403` for user management.
+After group removal and explicit logout, the prior session and a fresh login
+were both rejected.
+
+The bundled k3d pilot has separately verified local login, not OIDC. Repeat
+the checks above with the adopter's provider, deployment, and actual groups.

@@ -100,7 +100,9 @@ Depends on milestone 1 evidence.
       scan and kept a recent scan and another organization's row (2026-12-15).
 - [x] [Pilot threat model](threat-model.md) and [private reporting profile](reporting-access.md).
       k3d verified Grafana denial of anonymous queries and authorized dashboard
-      access. Validate OIDC and user revocation with each adopter's provider.
+      access. An isolated Grafana and Keycloak test verified group-based access
+      and explicit session revocation with synthetic data. Repeat those checks
+      with each adopter's provider, reporting data, and user groups.
 - [x] [Argo CD example](../examples/gitops/argocd/README.md) with an
       organization-scoped deployment and pre-existing infrastructure. Verified
       sync with Argo CD 3.6.7 and the App key mapping with External Secrets
@@ -120,10 +122,10 @@ Depends on milestone 1 evidence.
 - [x] Put the organization in alert labels so notifications name it directly
       (one alert instance per organization; verified on k3d).
 - [x] Export bounded collection, compliance, and sampled Actions aggregates as
-  OTel metrics, with a private Prometheus scrape endpoint and optional OTLP/HTTP
-  endpoint. The pilot scrape reported 13 repositories, and a unit test
-  exercised export to a local OTLP receiver. PostgreSQL remains the evidence
-  store ([self-monitoring](self-monitoring.md)).
+      OTel metrics, with a private Prometheus scrape endpoint and optional OTLP/HTTP
+      endpoint. The pilot scrape reported 13 repositories, and a unit test
+      exercised export to a local OTLP receiver. PostgreSQL remains the evidence
+      store ([self-monitoring](self-monitoring.md)).
 - [x] Verify OTLP delivery to an open backend. Prometheus 3.17.0 received a
       synthetic Vimes report; Go tests verified failure and recovery through
       independent scraping, and `promtool` verified alert firing and resolution
@@ -153,7 +155,8 @@ ready" is not an acceptable replacement for this evidence.
   declarative setup; prefer integration over duplicated computation.
 - Add service/production/incident mappings as code and explicit data coverage.
 - Evaluate Azure deployment/IaC in an approved region with a priced workload.
-  Do not default to AKS or managed log ingestion without a cost comparison.
+  Do not default to Azure Kubernetes Service or managed log ingestion without
+  a cost comparison.
 
 Exit: optional modules do not increase the base deployment's privileges or cost
 when disabled; metric definitions and evidence are inspectable.

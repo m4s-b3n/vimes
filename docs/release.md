@@ -10,6 +10,7 @@ for the remaining gates.
 | Kubernetes / Helm | k3d 5.9.0, k3s 1.35.5, Helm 4.3.3               | Live read-only pilot and upgrade preserving collection history                                       |
 | PostgreSQL        | 17                                              | Bundled and adopter-provided with verified TLS, restricted reporting role, logical restore and purge |
 | Grafana           | 12.3.8, community chart 15.0.0                  | All 60 panel queries checked in the bundled and two mixed profiles; local auth only                  |
+| Reporting OIDC    | Grafana 13.0.2, Keycloak 26.8.3                 | Synthetic group-based access and explicit session revocation over HTTPS                              |
 | GitOps / secrets  | Argo CD 3.6.7, External Secrets Operator 2.15.0 | Sync from a pinned Git commit; synthetic provider secret projected                                   |
 | Metrics           | Prometheus 3.17.0, Alertmanager 0.35.1          | Synthetic OTLP ingestion; bundled scrape alert firing and resolution                                 |
 
@@ -54,8 +55,10 @@ As of 2026-12-15, the pinned Super-Linter v9.0.0 has two Go runner failures:
 
 Standalone `golangci-lint run ./...` with golangci-lint 2.16.0 and Go 1.27.5
 passed. This does not clear the full-suite gate: the pinned image also
-reports non-Go findings, including formatting, schema validation, and SQL
-lint configuration.
+reports non-Go findings. Kubeconform uses the local Vimes schema, a pinned
+k3d schema, and pinned Argo CD and External Secrets schemas. SQLFluff uses
+the PostgreSQL dialect; the existing migrations and `psql` role bootstrap
+still need separate attention.
 
 ### Changes since the first vertical slice
 
